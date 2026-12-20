@@ -203,6 +203,14 @@ document.querySelectorAll('.split .side').forEach((a) => a.addEventListener('cli
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
   e.preventDefault();
   Sound.play('click');
+  Sound.stop(0.18); // background fades out together with the click
   setTimeout(() => { location.href = a.href; }, 180);
 }));
+
+// Home only: background loop until the visitor leaves. Restarted when coming back via Back (bfcache).
+if (document.querySelector('.split')) {
+  Sound.loop('fon');
+  addEventListener('pageshow', (e) => { if (e.persisted) Sound.loop('fon'); });
+  addEventListener('pagehide', () => Sound.stop(0));
+}
 render(true);
