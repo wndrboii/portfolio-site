@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bahdan Sakalouski — draft v1</title>
+<style>
+/* Tokens: Apple-style (design-md/apple) — style only, no brand assets */
+:root{
+  --primary:#0066cc; --primary-dark:#2997ff;
+  --ink:#1d1d1f; --muted:#7a7a7a; --hairline:#e0e0e0;
+  --canvas:#fff; --parchment:#f5f5f7; --tile:#272729; --black:#000;
+  --font:"SF Pro Display","SF Pro Text",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --s-xs:8px; --s-sm:12px; --s-md:17px; --s-lg:24px; --s-xl:32px; --s-xxl:48px; --s-section:80px;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);color:var(--ink);background:var(--canvas);font-size:17px;line-height:1.47;letter-spacing:-.374px;-webkit-font-smoothing:antialiased}
+img,video{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+
+/* Nav */
+.nav{position:fixed;inset:0 0 auto 0;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 var(--s-lg);z-index:50;color:#fff;mix-blend-mode:difference;font-size:14px;letter-spacing:-.224px}
+.nav .name{font-weight:600}
+.nav .lang button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;opacity:.5;padding:4px}
+.nav .lang button[aria-pressed=true]{opacity:1}
+
+/* Split hero */
+.split{display:flex;height:100svh;overflow:hidden}
+.side{position:relative;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;transition:flex .9s var(--ease)}
+.split:hover .side{flex:.8}
+.split .side:hover{flex:1.2}
+.side .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.08);transition:transform 1.2s var(--ease),opacity .9s var(--ease)}
+.side:hover .bg{transform:scale(1)}
+.side.gfx{background:var(--black);color:#fff}
+.side.gfx .bg{opacity:.75}
+.side.it{background:var(--parchment);color:var(--ink)}
+.label{position:relative;text-align:center;z-index:2}
+.label .kicker{font-size:14px;opacity:.6;letter-spacing:-.224px;margin-bottom:var(--s-xs)}
+.label h2{font-size:clamp(40px,6vw,80px);font-weight:600;line-height:1.05;letter-spacing:-.02em}
+.label .go{display:inline-block;margin-top:var(--s-lg);font-size:17px;color:var(--primary-dark);opacity:0;transform:translateY(8px);transition:.5s var(--ease)}
+.side.it .label .go{color:var(--primary)}
+.side:hover .go{opacity:1;transform:none}
+.code-bg{position:absolute;inset:0;-webkit-mask-image:radial-gradient(ellipse at center,transparent 25%,#000 70%);mask-image:radial-gradient(ellipse at center,transparent 25%,#000 70%);padding:var(--s-section) var(--s-xl);font:13px/1.7 ui-monospace,Menlo,monospace;color:#b8b8bd;white-space:pre;overflow:hidden;user-select:none}
+.intro{position:absolute;left:50%;bottom:var(--s-xl);transform:translateX(-50%);z-index:5;color:#fff;mix-blend-mode:difference;font-size:14px;text-align:center;pointer-events:none}
+
+/* Feed */
+.section-head{padding:var(--s-section) var(--s-lg) var(--s-xxl);text-align:center}
+.section-head .kicker{font-size:14px;color:var(--muted);margin-bottom:var(--s-xs)}
+.section-head h3{font-size:clamp(34px,4.5vw,56px);font-weight:600;line-height:1.07;letter-spacing:-.28px}
+.dark{background:var(--black);color:#fff}
+.dark .section-head .kicker,.dark .cap .meta{color:#a1a1a6}
+.parch{background:var(--parchment)}
+.work{padding:0 var(--s-lg) var(--s-section);max-width:1200px;margin:0 auto}
+.frame{overflow:hidden;border-radius:18px}
+.frame img,.frame video{width:100%;height:auto;transform:scale(1.1);will-change:transform}
+.cap{display:flex;justify-content:space-between;gap:var(--s-lg);padding-top:var(--s-md);font-size:14px;letter-spacing:-.224px}
+.cap .title{font-weight:600}
+.cap .meta{color:var(--muted);text-align:right}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:var(--s-lg)}
+.grid.three{grid-template-columns:repeat(3,1fr)}
+.sticky-wrap{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-xxl);align-items:start}
+.sticky-wrap .sticky{position:sticky;top:30vh}
+.sticky-wrap .sticky p{color:var(--muted);margin-top:var(--s-sm)}
+.sticky-wrap .stack{display:flex;flex-direction:column;gap:var(--s-xxl)}
+
+/* Reveal */
+.reveal{opacity:0;transform:translateY(40px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
+.reveal.in{opacity:1;transform:none}
+
+.it-stub{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:var(--s-section) var(--s-lg)}
+.it-stub p{color:var(--muted);margin-top:var(--s-sm);max-width:520px}
+.btn{display:inline-block;margin-top:var(--s-xl);background:var(--primary);color:#fff;border-radius:9999px;padding:11px 22px;transition:transform .15s}
+.btn:active{transform:scale(.95)}
+footer{padding:var(--s-xxl) var(--s-lg);font-size:12px;color:var(--muted);text-align:center;border-top:1px solid var(--hairline)}
+
+@media (max-width:760px){
+  .split{flex-direction:column}
+  .split:hover .side,.split .side:hover{flex:1}
+  .label .go{opacity:1;transform:none}
+  .intro{top:56px;bottom:auto}
+  .code-bg{padding:var(--s-lg);font-size:11px}
+  .grid,.grid.three,.sticky-wrap{grid-template-columns:1fr}
+  .sticky-wrap .sticky{position:static}
+  .cap{flex-direction:column;gap:2px}.cap .meta{text-align:left}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;scroll-behavior:auto!important}
+  .reveal{opacity:1;transform:none}
+  .frame img,.frame video{transform:none!important}
+}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <a class="name" href="#top">Bahdan Sakalouski</a>
+  <div class="lang"><button aria-pressed="false">PL</button><button aria-pressed="true">EN</button></div>
+</nav>
+
+<!-- Split hero: left = Graphics (more clickable side), right = IT -->
+<main id="top" class="split">
+  <a class="side gfx" href="#graphics">
+    <img class="bg" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/jellyfish.jpg" alt="">
+    <div class="label">
+      <div class="kicker">3D · Motion · Brand</div>
+      <h2>Graphics</h2>
+      <span class="go">Enter →</span>
+    </div>
+  </a>
+  <a class="side it" href="#it">
+    <div class="code-bg" aria-hidden="true">test('split screen opens graphics', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Graphics' }).click();
+  await expect(page).toHaveURL(/#graphics/);
+});
+
+template&lt;typename T&gt;
+class SplayTree {
+  Node&lt;T&gt;* splay(Node&lt;T&gt;* root, T key);
+};
+
+def floyd_warshall(graph):
+    for k in range(n):
+        for i in range(n): ...</div>
+    <div class="label">
+      <div class="kicker">QA · C++ · Python · Web</div>
+      <h2>IT</h2>
+      <span class="go">Enter →</span>
+    </div>
+  </a>
+  <div class="intro">Junior · Poznań · Graphics &amp; QA</div>
+</main>
+
+<!-- GRAPHICS FEED -->
+<section id="graphics" class="dark">
+  <div class="section-head reveal">
+    <div class="kicker">01</div>
+    <h3>3D &amp; Motion</h3>
+  </div>
+
+  <div class="work reveal">
+    <div class="frame"><video src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/motion/blessed-loop.mp4" poster="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/motion/blessed-loop-preview.jpg" autoplay muted loop playsinline preload="none"></video></div>
+    <div class="cap"><span class="title">Blessed — 3D type loop</span><span class="meta">Blender · animation</span></div>
+  </div>
+
+  <div class="work">
+    <div class="grid">
+      <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/any-for-flue.jpg" alt="3D render"></div>
+        <div class="cap"><span class="title">Any for flue</span><span class="meta">Blender · render</span></div></div>
+      <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/eye.jpg" alt="3D eye"></div>
+        <div class="cap"><span class="title">Eye</span><span class="meta">Blender · render</span></div></div>
+    </div>
+  </div>
+
+  <div class="work">
+    <div class="grid three">
+      <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/chrome-light.jpg" alt=""></div><div class="cap"><span class="title">Chrome light</span><span class="meta">Material study</span></div></div>
+      <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/merci-type.jpg" alt=""></div><div class="cap"><span class="title">Merci</span><span class="meta">3D typography</span></div></div>
+      <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/blessed.jpg" alt=""></div><div class="cap"><span class="title">Blessed</span><span class="meta">3D typography</span></div></div>
+    </div>
+  </div>
+
+  <div class="work reveal">
+    <div class="frame"><video src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/motion/particles-loop.mp4" poster="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/motion/particles-loop-preview.jpg" autoplay muted loop playsinline preload="none"></video></div>
+    <div class="cap"><span class="title">Particles</span><span class="meta">Blender · simulation loop</span></div>
+  </div>
+</section>
+
+<section class="parch">
+  <div class="section-head reveal">
+    <div class="kicker">02 · Internship, 2025</div>
+    <h3>Cleversan Games — Steam</h3>
+  </div>
+  <div class="work">
+    <div class="sticky-wrap">
+      <div class="sticky reveal">
+        <div style="font-size:28px;font-weight:600;line-height:1.14">Real sale campaigns for the Farm Manager series.</div>
+        <p>Store banners, capsules and mobile versions for Steam sales — produced for release, not as exercises.</p>
+      </div>
+      <div class="stack">
+        <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/game-marketing-cleversan/summer-sale-clouds.jpg" alt=""></div><div class="cap"><span class="title">Summer Sale — Clouds</span><span class="meta">Steam banner</span></div></div>
+        <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/game-marketing-cleversan/summer-sale-neo.jpg" alt=""></div><div class="cap"><span class="title">Summer Sale — Neo</span><span class="meta">Steam banner</span></div></div>
+        <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/game-marketing-cleversan/fmw-soundtrack-sale-wide.jpg" alt=""></div><div class="cap"><span class="title">FMW + Soundtrack Sale</span><span class="meta">Wide header</span></div></div>
+        <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/game-marketing-cleversan/fm18-brewing-big-sale.jpg" alt=""></div><div class="cap"><span class="title">FM 2018 Brewing — Big Sale</span><span class="meta">Steam banner</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head reveal">
+    <div class="kicker">03</div>
+    <h3>Branding</h3>
+  </div>
+  <div class="work">
+    <div class="grid">
+      <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/branding/hookah-house/tshirt-mascot.jpg" alt=""></div><div class="cap"><span class="title">Hookah House</span><span class="meta">Mascot · merch</span></div></div>
+      <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/branding/hookah-house/stationery-mockup.jpg" alt=""></div><div class="cap"><span class="title">Hookah House</span><span class="meta">Stationery</span></div></div>
+      <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/branding/tip-top/poster-main.jpg" alt=""></div><div class="cap"><span class="title">TIP TOP</span><span class="meta">Poster</span></div></div>
+      <div class="reveal"><div class="frame"><img loading="lazy" src="https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/branding/chuvachki/chrome-logo.jpg" alt=""></div><div class="cap"><span class="title">Chuvachki</span><span class="meta">Chrome wordmark</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="it" class="parch">
+  <div class="it-stub reveal">
+    <div class="kicker" style="font-size:14px;color:var(--muted)">IT</div>
+    <h3 style="font-size:clamp(34px,4.5vw,56px);font-weight:600;line-height:1.07">QA, code &amp; this site's own tests</h3>
+    <p>Draft placeholder: C++ data structures, Python algorithms, web projects — and a QA case study of testing this very website.</p>
+    <a class="btn" href="#top">Back to start</a>
+  </div>
+</section>
+
+<footer>Draft v1 · not for publication</footer>
+
+<script>
+// Reveal on scroll
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+// Gentle parallax inside frames
+const frames=[...document.querySelectorAll('.frame > img, .frame > video')];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tick(){
+  const h=innerHeight;
+  for(const m of frames){
+    const r=m.parentElement.getBoundingClientRect();
+    if(r.bottom<0||r.top>h)continue;
+    const p=(r.top+r.height/2-h/2)/h; // -1..1
+    m.style.transform=`scale(1.1) translateY(${(p*-4).toFixed(2)}%)`;
+  }
+}
+if(!reduce){addEventListener('scroll',()=>requestAnimationFrame(tick),{passive:true});tick();}
+// Lang toggle (visual stub)
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.lang button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+</script>
+</body>
+</html>
