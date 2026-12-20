@@ -1,36 +1,31 @@
-/* Tokens: Apple-style (design-md/apple) — style only. Corners: 0 everywhere (matches split hero). */
+/* Tokens: Apple-style (design-md/apple) — style only. Corners: 0 everywhere. */
 :root{
   --primary:#0066cc; --primary-dark:#2997ff;
   --ink:#1d1d1f; --muted:#7a7a7a; --muted-dark:#a1a1a6; --hairline:#e0e0e0;
   --canvas:#fff; --parchment:#f5f5f7; --black:#000;
   --font:"SF Pro Display","SF Pro Text",system-ui,-apple-system,"Helvetica Neue",sans-serif;
-  --mono:ui-monospace,Menlo,monospace;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
   --s-xs:8px; --s-sm:12px; --s-md:17px; --s-lg:24px; --s-xl:32px; --s-xxl:48px; --s-section:80px;
   --ease:cubic-bezier(.22,1,.36,1);
+  --shift:10vw; /* how far the home divider moves on hover */
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
 body{font-family:var(--font);color:var(--ink);background:var(--canvas);font-size:17px;line-height:1.47;letter-spacing:-.374px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-body.theme-dark{background:var(--black);color:#fff}
+body.theme-dark{background:#050505;color:#fff}
+body.theme-light{background:var(--parchment)}
 img,video{display:block;max-width:100%}
 a{color:inherit;text-decoration:none}
 
-/* ---------- Airy background: slow blurred blobs ---------- */
-.aurora{position:fixed;inset:-10%;z-index:-1;pointer-events:none;filter:blur(90px);opacity:.55}
-.aurora i{position:absolute;width:45vw;height:45vw;border-radius:50%;animation:drift 28s var(--ease) infinite alternate}
-.aurora i:nth-child(1){left:-5%;top:0;background:#c9d8ff}
-.aurora i:nth-child(2){right:-5%;top:20%;background:#f3d4ec;animation-duration:34s;animation-delay:-8s}
-.aurora i:nth-child(3){left:30%;bottom:-10%;background:#d3f0e6;animation-duration:40s;animation-delay:-16s}
-.theme-dark .aurora{opacity:.35}
-.theme-dark .aurora i:nth-child(1){background:#1b3a8a}
-.theme-dark .aurora i:nth-child(2){background:#5a1f6e}
-.theme-dark .aurora i:nth-child(3){background:#0f4d4a}
-@keyframes drift{to{transform:translate(12vw,8vh) scale(1.25)}}
+/* ---------- Strict background: column hairlines + fine grain (static, painted once) ---------- */
+.grid-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.05;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.theme-dark .grid-bg{opacity:.07}
 
 /* ---------- Nav ---------- */
 .nav{position:fixed;inset:0 0 auto 0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 var(--s-lg);z-index:50;font-size:14px;letter-spacing:-.224px;
-  background:rgba(255,255,255,.55);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.06)}
-.theme-dark .nav{background:rgba(0,0,0,.45);border-bottom-color:rgba(255,255,255,.08)}
+  background:rgba(245,245,247,.72);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.06)}
+.theme-dark .nav{background:rgba(5,5,5,.6);border-bottom-color:rgba(255,255,255,.08)}
 .nav.clear{background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none;color:#fff;mix-blend-mode:difference}
 .nav .name{font-weight:600}
 .nav .links{display:flex;gap:var(--s-lg)}
@@ -39,25 +34,86 @@ a{color:inherit;text-decoration:none}
 .nav .lang button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;opacity:.5;padding:4px}
 .nav .lang button[aria-pressed=true]{opacity:1}
 
-/* ---------- Home: split ---------- */
-.split{display:flex;height:100svh;overflow:hidden}
-.side{position:relative;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;transition:flex .9s var(--ease)}
-.split:hover .side{flex:.8}
-.split .side:hover{flex:1.2}
-.side.gfx{background:var(--black);color:#fff}
-.side.it{background:var(--parchment);color:var(--ink)}
-.side .glow{position:absolute;width:60%;aspect-ratio:1;border-radius:50%;filter:blur(70px);opacity:.6;transition:transform 1.4s var(--ease),opacity 1s}
-.side.gfx .glow{background:radial-gradient(circle at 35% 35%,#3d6bff,#7b2cbf 55%,transparent 70%);animation:pulse 9s ease-in-out infinite alternate}
-.side.gfx:hover .glow{transform:scale(1.25);opacity:.85}
-@keyframes pulse{to{transform:translate(8%,-6%) scale(1.12)}}
-.label{position:relative;text-align:center;z-index:2}
+/* ---------- Home: split ----------
+   Each half is a fixed-size layer; hover only changes transform (compositor-only).
+   .side.it is the right panel: its left edge is the divider. Its .stage counter-moves by half
+   so the label stays centred in the visible area. */
+.split{position:relative;height:100svh;overflow:hidden;background:#000}
+.side{position:absolute;top:0;bottom:0;display:block;overflow:hidden}
+.side.gfx{left:0;width:100%;color:#fff}
+.side.it{left:50%;width:60vw;background:var(--parchment);color:var(--ink);box-shadow:-1px 0 0 rgba(255,255,255,.15)}
+.stage{position:absolute;top:0;bottom:0;left:-10vw;width:70vw;transition:transform .9s var(--ease)}
+.side.it,.side .stage{will-change:transform}
+.side.it{transition:transform .9s var(--ease)}
+.split:has(.gfx:hover) .side.it{transform:translateX(var(--shift))}
+.split:has(.gfx:hover) .gfx .stage{transform:translateX(calc(var(--shift) / 2))}
+.split:has(.gfx:hover) .it .stage{transform:translateX(calc(var(--shift) / -2))}
+.split:has(.it:hover) .side.it{transform:translateX(calc(var(--shift) * -1))}
+.split:has(.it:hover) .gfx .stage{transform:translateX(calc(var(--shift) / -2))}
+.split:has(.it:hover) .it .stage{transform:translateX(calc(var(--shift) / 2))}
+
+/* Graphics half: the eye as an X-ray negative on black. Grey + inverted image, masked by the
+   original's brightness: dark areas stay black, the subject turns into white detail. Static = painted once. */
+.gfx .stage{background:#000}
+.gfx .bg{position:absolute;inset:0;--eye:url("https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/eye.jpg");
+  background:var(--eye) center/cover no-repeat;filter:grayscale(1) invert(1) contrast(1.35) brightness(1.1);
+  -webkit-mask:var(--eye) center/cover no-repeat;mask:var(--eye) center/cover no-repeat luminance;
+  opacity:.38;transition:opacity 1s var(--ease)}
+.gfx:hover .bg{opacity:.5}
+
+/* IT half: real code from the repo, pale, behind the glass */
+.code-bg{position:absolute;inset:0;padding:var(--s-section) 0 0 calc(15vw + var(--s-xl));font:13px/1.7 var(--mono);color:#a9a9ae;white-space:pre;overflow:hidden;user-select:none;
+  -webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+
+/* Lens = flat glass plate + X-ray label. No transform on .lens itself, so the label can
+   blend (difference) with the glass and image underneath. Plate and label share the tilt vars. */
+.lens{position:absolute;inset:0;margin:auto;width:clamp(240px,26vw,380px);height:calc(clamp(240px,26vw,380px) * 1.22);
+  --rx:0deg;--ry:0deg;--z:0px;--gx:0%;--go:0;--mx:50%;--my:50%}
+.plate,.lens .label{transform:perspective(900px) translateZ(var(--z)) rotateX(var(--rx)) rotateY(var(--ry))}
+.plate{position:absolute;inset:0;overflow:hidden;
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 1px 1px 0 rgba(255,255,255,.35),inset -1px -1px 0 rgba(255,255,255,.06),0 40px 80px -30px rgba(0,0,0,.6)}
+/* "Fake glass": a blurred copy of what lies behind, aligned by JS. Static blur = painted once,
+   and it avoids a Chromium bug where backdrop-filter stops working next to mix-blend-mode. */
+.plate .through{position:absolute;pointer-events:none}
+.plate .through{transform:scale(1.06)}
+.it .plate .through{filter:blur(2.5px)}
+.plate::after{content:"";position:absolute;inset:0;background:rgba(10,10,14,.22)}
+.it .plate::after{background:rgba(255,255,255,.5)}
+.plate .glare{z-index:1}
+.it .plate{border-color:rgba(255,255,255,.9);
+  box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 rgba(0,0,0,.04),0 40px 80px -30px rgba(0,0,0,.18)}
+/* Light: a soft, wide reflection that sits where the cursor is (no stripe), plus the rim light
+   that runs along the edge nearest the cursor. --mx/--my/--go come from glassTilt() in JS. */
+.glare{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:var(--go);
+  background:radial-gradient(70% 60% at var(--mx) var(--my),rgba(255,255,255,.09),rgba(255,255,255,0) 70%)}
+.it .glare{background:radial-gradient(70% 60% at var(--mx) var(--my),rgba(255,255,255,.7),rgba(255,255,255,0) 70%)}
+.rim,.tilt::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;padding:1px;opacity:var(--go);
+  background:radial-gradient(180px circle at var(--mx) var(--my),#fff,rgba(150,190,255,.55) 35%,rgba(255,90,200,.25) 55%,transparent 75%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.it .rim{background:radial-gradient(180px circle at var(--mx) var(--my),rgba(0,102,204,.7),rgba(122,92,255,.3) 45%,transparent 75%)}
+.lens .label{transform:perspective(900px) translateZ(var(--z)) rotateX(var(--rx)) rotateY(var(--ry))}
+.plate{position:absolute;inset:0;overflow:hidden;
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 1px 1px 0 rgba(255,255,255,.35),inset -1px -1px 0 rgba(255,255,255,.06),0 40px 80px -30px rgba(0,0,0,.6)}
+/* "Fake glass": a blurred copy of what lies behind, aligned by JS. Static blur = painted once,
+   and it avoids a Chromium bug where backdrop-filter stops working next to mix-blend-mode. */
+.plate .through{position:absolute;pointer-events:none}
+.plate .through{transform:scale(1.06)}
+.it .plate .through{filter:blur(2.5px)}
+.plate::after{content:"";position:absolute;inset:0;background:rgba(10,10,14,.22)}
+.it .plate::after{background:rgba(255,255,255,.5)}
+.plate .glare{z-index:1}
+.it .plate{border-color:rgba(255,255,255,.9);
+  box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 rgba(0,0,0,.04),0 40px 80px -30px rgba(0,0,0,.18)}
+.lens .label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  color:#fff;pointer-events:none}
+.it .lens .label{color:var(--ink)}
 .label .kicker{font-size:14px;opacity:.6;letter-spacing:-.224px;margin-bottom:var(--s-xs)}
-.label h2{font-size:clamp(40px,6vw,80px);font-weight:600;line-height:1.05;letter-spacing:-.02em}
-.label .go{display:inline-block;margin-top:var(--s-lg);color:var(--primary-dark);opacity:0;transform:translateY(8px);transition:.5s var(--ease)}
-.side.it .label .go{color:var(--primary)}
+.label h2{font-size:clamp(40px,5.6vw,80px);font-weight:600;line-height:1.05;letter-spacing:-.02em}
+.label .go{display:inline-block;margin-top:var(--s-lg);font-size:15px;opacity:0;transform:translateY(8px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
 .side:hover .go{opacity:1;transform:none}
-.code-bg{position:absolute;inset:0;padding:var(--s-section) var(--s-xl);font:13px/1.7 var(--mono);color:#b8b8bd;white-space:pre;overflow:hidden;user-select:none;
-  -webkit-mask-image:radial-gradient(ellipse at center,transparent 25%,#000 70%);mask-image:radial-gradient(ellipse at center,transparent 25%,#000 70%)}
 .intro{position:absolute;left:50%;bottom:var(--s-xl);transform:translateX(-50%);z-index:5;color:#fff;mix-blend-mode:difference;font-size:14px;white-space:nowrap;pointer-events:none}
 
 /* Page enter transition */
@@ -65,17 +121,22 @@ a{color:inherit;text-decoration:none}
 @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}}
 
 /* ---------- Feed pages ---------- */
-.page-head{padding:calc(52px + var(--s-section)) var(--s-lg) var(--s-section);text-align:center}
+.page-head{position:relative;padding:calc(52px + var(--s-section)) var(--s-lg) var(--s-section);text-align:center}
+.theme-dark .page-head::before{content:"";position:absolute;left:50%;top:0;width:min(1100px,120vw);height:640px;transform:translate(-50%,-38%);z-index:-1;pointer-events:none;
+  background:radial-gradient(closest-side at 38% 55%,rgba(38,72,255,.32),transparent),radial-gradient(closest-side at 64% 45%,rgba(146,58,255,.26),transparent),radial-gradient(closest-side at 52% 62%,rgba(255,60,150,.12),transparent)}
+/* IT page: ghost code behind the title, same idea as the home page */
+.head-code{position:absolute;inset:0;z-index:-1;padding:calc(52px + var(--s-xl)) var(--s-lg) 0;font:13px/1.7 var(--mono);color:#c4c4c8;white-space:pre;overflow:hidden;user-select:none;text-align:left;
+  -webkit-mask-image:radial-gradient(ellipse 60% 55% at center,transparent 30%,#000 80%);mask-image:radial-gradient(ellipse 60% 55% at center,transparent 30%,#000 80%)}
 .page-head h1{font-size:clamp(48px,8vw,96px);font-weight:600;line-height:1;letter-spacing:-.03em}
 .page-head p{color:var(--muted);margin-top:var(--s-md)}
 .theme-dark .page-head p{color:var(--muted-dark)}
 .section-head{padding:var(--s-section) var(--s-lg) var(--s-xxl);text-align:center}
-.section-head .kicker{font-size:14px;color:var(--muted);margin-bottom:var(--s-xs)}
+.section-head .kicker{font:12px var(--mono);letter-spacing:.08em;color:var(--muted);margin-bottom:var(--s-xs)}
 .theme-dark .section-head .kicker{color:var(--muted-dark)}
 .section-head h3{font-size:clamp(34px,4.5vw,56px);font-weight:600;line-height:1.07;letter-spacing:-.28px}
 .wrap{padding:0 var(--s-lg) var(--s-section);max-width:1280px;margin:0 auto}
 
-.frame{overflow:hidden;background:rgba(127,127,127,.08)}
+.frame{position:relative;overflow:hidden;background:rgba(127,127,127,.08)}
 .frame img,.frame video{width:100%;height:auto;transform:scale(1.08);will-change:transform}
 .cap{padding-top:var(--s-sm);font-size:14px;letter-spacing:-.224px}
 .cap .row{display:flex;justify-content:space-between;gap:var(--s-md)}
@@ -84,9 +145,17 @@ a{color:inherit;text-decoration:none}
 .theme-dark .cap .meta,.theme-dark .cap .text{color:var(--muted-dark)}
 .cap .text{color:var(--muted);margin-top:4px;max-width:60ch}
 
+/* Glass tilt on mosaic works: the frame turns toward the cursor, a light streak crosses it */
+.tilt{--rx:0deg;--ry:0deg;--z:0px;--gx:-60%;--go:0;--mx:50%;--my:50%;
+  transform:perspective(1100px) translateZ(var(--z)) rotateX(var(--rx)) rotateY(var(--ry));
+  box-shadow:0 30px 60px -30px rgba(0,0,0,calc(var(--go) * .8))}
+.tilt::after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid rgba(255,255,255,calc(.06 + var(--go) * .18))}
+
+
 /* Masonry (Pinterest-style): mixed formats, no cropping */
-.masonry{columns:3 320px;column-gap:var(--s-lg)}
-.masonry .item{break-inside:avoid;margin-bottom:var(--s-xl)}
+.masonry{display:flex;gap:var(--s-lg);align-items:flex-start}
+.masonry .col{flex:1;min-width:0}
+.masonry .item{margin-bottom:var(--s-xl)}
 .feature{margin-bottom:var(--s-xxl)}
 
 /* Sticky story */
@@ -97,19 +166,30 @@ a{color:inherit;text-decoration:none}
 .theme-dark .sticky-wrap .sticky p{color:var(--muted-dark)}
 .stack{display:flex;flex-direction:column;gap:var(--s-xxl)}
 
-/* Glass panel for a light section on a dark page */
-.glass{background:rgba(255,255,255,.06);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08)}
+/* Tinted band for one section on a dark page (no backdrop blur: cheaper to scroll) */
+.glass{background:rgba(255,255,255,.035);border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08)}
 
-/* IT projects */
-.projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1px;background:var(--hairline);border:1px solid var(--hairline)}
-.proj{background:rgba(255,255,255,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:var(--s-xl);display:flex;flex-direction:column;gap:var(--s-sm);min-height:240px;transition:background .3s}
-.proj:hover{background:rgba(255,255,255,.95)}
+/* ---------- IT: every project shows a piece of its real code ---------- */
+.projects{border-top:1px solid rgba(0,0,0,.1)}
+.proj{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--s-xxl);padding:var(--s-xxl) 0;border-bottom:1px solid rgba(0,0,0,.1);align-items:start}
+.proj .about{position:sticky;top:96px;display:flex;flex-direction:column;gap:var(--s-sm)}
 .proj .tag{font:12px var(--mono);color:var(--muted);letter-spacing:0}
-.proj h4{font-size:21px;font-weight:600;line-height:1.19}
-.proj p{color:var(--muted);font-size:15px;flex:1}
-.proj .link{color:var(--primary);font-size:14px}
-.proj.wide{grid-column:1/-1;background:rgba(29,29,31,.92);color:#fff}
-.proj.wide p{color:var(--muted-dark)}.proj.wide .link{color:var(--primary-dark)}
+.proj h4{font-size:28px;font-weight:600;line-height:1.14;letter-spacing:-.28px}
+.proj p{color:var(--muted);font-size:15px}
+.proj .link{color:var(--primary);font-size:14px;margin-top:var(--s-xs)}
+.proj .soon{font:12px var(--mono);color:var(--muted)}
+/* Code window: pale "ghost" code (like the home page) that develops into colour on reveal */
+.code{background:rgba(255,255,255,.6);border:1px solid rgba(0,0,0,.08);min-width:0}
+.code .head{display:flex;justify-content:space-between;padding:10px var(--s-md);border-bottom:1px solid rgba(0,0,0,.06);font:12px var(--mono);color:var(--muted);letter-spacing:0}
+.code pre{margin:0;padding:var(--s-md) 0;overflow-x:auto;font:13px/1.7 var(--mono);letter-spacing:0;counter-reset:ln}
+.code .l{display:block;padding:0 var(--s-md) 0 0;white-space:pre;color:#b8b8bd;transition:color .6s var(--ease) calc(var(--i) * 45ms)}
+.code .l::before{counter-increment:ln;content:counter(ln);display:inline-block;width:3.2em;padding-right:1.2em;text-align:right;color:#d0d0d4}
+.code .l span{color:inherit;transition:color .6s var(--ease) calc(var(--i) * 45ms)}
+.in .code .l{color:var(--ink)}
+.in .code .k{color:var(--primary)}
+.in .code .s{color:#a2408f}
+.in .code .n{color:#b5530b}
+.in .code .c{color:#8e8e93;font-style:italic}
 
 .btn{display:inline-block;background:var(--primary);color:#fff;padding:11px 22px;border-radius:9999px;transition:transform .15s}
 .btn:active{transform:scale(.95)}
@@ -120,13 +200,16 @@ footer{padding:var(--s-xxl) var(--s-lg);font-size:12px;color:var(--muted);text-a
 .reveal.in{opacity:1;transform:none}
 
 @media (max-width:760px){
-  .split{flex-direction:column}
-  .split:hover .side,.split .side:hover{flex:1}
+  .side.gfx{height:50%}
+  .side.it{left:0;top:50%;width:100%;height:50%}
+  .stage{left:0;width:100%}
+  .split:has(.side:hover) .side,.split:has(.side:hover) .stage{transform:none!important}
+  .lens{width:min(70vw,300px);height:min(27svh,220px)}
   .label .go{opacity:1;transform:none}
   .intro{top:60px;bottom:auto}
   .code-bg{padding:var(--s-lg);font-size:11px}
-  .sticky-wrap{grid-template-columns:1fr}
-  .sticky-wrap .sticky{position:static}
+  .sticky-wrap,.proj{grid-template-columns:1fr}
+  .sticky-wrap .sticky,.proj .about{position:static}
   .nav .links{display:none}
 }
 @media (prefers-reduced-motion:reduce){

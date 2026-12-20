@@ -1,5 +1,7 @@
 /*
   ВСЁ СОДЕРЖИМОЕ САЙТА — ЗДЕСЬ.
+  IT: src: { path, from, to } — какие строки настоящего файла из репо показать (грузятся с GitHub);
+  code — короткий запасной фрагмент, если GitHub не ответил.
   Поменять картинку: замени путь в `src` (путь внутри репозитория wndrboii/portfolio
   или полный https://-адрес, или локальный файл вида 'assets/moya-rabota.jpg').
   Убрать работу: удали её строку { ... }. Переставить: перенеси строку.
@@ -35,28 +37,165 @@ window.GRAPHICS = [
   {
     id: 'branding', kicker: '03', title: 'Branding', layout: 'masonry',
     items: [
-      { src: 'graphics/branding/hookah-house/tshirt-mascot.jpg', title: 'Hookah House', meta: 'Mascot · merch', text: { en: 'Merch idea for Hookah House: a T-shirt with a skull mascot. The client did not pick this concept proposal.', pl: 'Pomysł na merch dla Hookah House: koszulka z czaszką jako maskotką. Klient nie wybrał tej propozycji.' } },
       { src: 'graphics/branding/tip-top/poster-main.jpg', title: 'TIP TOP', meta: 'Poster', text: { en: 'Poster for TIP TOP, a barbershop. Fully prepared for print in Photoshop.', pl: 'Plakat dla TIP TOP, barbershopu. Całość przygotowana do druku w Photoshopie.' } },
       { src: 'graphics/branding/chuvachki/chrome-logo.jpg', title: 'Chuvachki', meta: 'Chrome wordmark', text: { en: 'A chrome 3D wordmark for Chuvachki, with a polished metal finish.', pl: 'Chromowy wordmark Chuvachki w 3D, z polerowanym, metalicznym wykończeniem.' } },
       { src: 'graphics/branding/hookah-house/stationery-mockup.jpg', title: 'Hookah House', meta: 'Stationery', text: { en: 'Stationery mockup for Hookah House. A real venue, now closed; the project stays in the portfolio.', pl: 'Makieta papeterii dla Hookah House. To był prawdziwy lokal, dziś już zamknięty, a projekt został w portfolio.' } },
-      { src: 'graphics/branding/tip-top/poster-dark.jpg', title: 'TIP TOP', meta: 'Poster, dark', text: { en: 'Dark version of the TIP TOP poster. Same barbershop, a moodier look.', pl: 'Ciemna wersja plakatu TIP TOP. Ten sam barbershop, bardziej nastrojowy wygląd.' } },
-      { src: 'graphics/branding/hookah-house/logo-variants.jpg', title: 'Hookah House', meta: 'Logo variants', text: { en: 'Logo variants for Hookah House, a real client. The work also covered typography.', pl: 'Warianty logo Hookah House, prawdziwego klienta. W projekcie była też praca z typografią.' } },
       { src: 'graphics/branding/komfa/catalog.jpg', title: 'Komfa', meta: 'Catalogue layout', text: { en: 'Furniture catalogue layout for Komfa, a self-initiated project.', pl: 'Skład katalogu mebli dla Komfa. Projekt własny, z inicjatywy autora.' } },
-      { src: 'graphics/branding/tip-top/poster-stylish.jpg', title: 'TIP TOP', meta: 'Poster', text: { en: 'A third poster option for the barbershop TIP TOP, in its own style. The set was built to print.', pl: 'Trzecia wersja plakatu dla barbershopu TIP TOP, w innym stylu. Cały zestaw jest gotowy do druku.' } },
     ],
   },
 ];
 
 const REPO = 'https://github.com/wndrboii/portfolio/tree/HEAD/';
 window.IT = [
-  { wide: true, tag: 'QA · Playwright · GitHub Issues', title: 'Testing this website', text: 'Test plan, automated end-to-end tests and bug reports for the site you are looking at. Coming with the build.', link: '' },
-  { tag: 'C++ · data structures', title: 'BST vs Splay tree', text: 'Word counting in large texts; comparing a plain binary search tree with a self-balancing splay tree.', link: 'it/cpp-data-structures/bst-vs-splay-tree' },
-  { tag: 'C++ · ~1200 lines', title: '2-3-4 tree', text: 'Full implementation of a 2-3-4 tree with insertion and node splitting.', link: 'it/cpp-data-structures/tree-234' },
-  { tag: 'C++ · OOP', title: 'Sznur — big numbers', text: 'Adding and subtracting arbitrarily large numbers on a doubly linked list with operator overloading.', link: 'it/cpp-data-structures/sznur-doubly-linked-list' },
-  { tag: 'C++ · algorithms', title: 'Sorting lab', text: 'Quicksort (classic, random pivot, median-of-3, median-of-medians), mergesort, counting sort.', link: 'it/cpp-data-structures/sorting' },
-  { tag: 'Python · graphs', title: 'Graph & string algorithms', text: 'Kruskal, Prim, Floyd–Warshall with path reconstruction, hash tables, Sunday search, LCS.', link: 'it/python-algorithms' },
-  { tag: 'HTML · CSS · jQuery', title: 'Interactive map', text: 'Clickable map of the districts of the Łódź Voivodeship.', link: 'it/web/z4-interactive-map' },
-  { tag: 'Bash · Linux', title: 'Shell scripts', text: 'Small system utilities: processes, logins, disk usage of own files.', link: 'it/linux-bash' },
+  { tag: 'QA · Playwright · GitHub Issues', title: { en: 'Testing this website', pl: 'Testy tej strony' }, text: { en: 'Test plan, automated end-to-end tests and bug reports for the site you are looking at.', pl: 'Plan testów, automatyczne testy end-to-end i zgłoszenia błędów dla strony, którą oglądasz.' }, soon: true,
+    file: 'tests/home.spec.ts', lang: 'ts', code:
+`import { test, expect } from '@playwright/test';
+
+test('home opens the graphics page', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: /Graphics/ }).click();
+  await expect(page).toHaveURL(/graphics/);
+});
+
+test('language switch remembers the choice', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'PL' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
+});` },
+  { tag: 'C++ · data structures', title: 'BST vs Splay tree', text: { en: 'Word counting in large texts; comparing a plain binary search tree with a self-balancing splay tree.', pl: 'Liczenie słów w dużych tekstach: zwykłe drzewo BST kontra samoorganizujące się drzewo splay.' }, link: 'it/cpp-data-structures/bst-vs-splay-tree',
+    file: 'Splay.cpp', src: { path: 'it/cpp-data-structures/bst-vs-splay-tree/Splay.cpp', from: 29, to: 100 }, lang: 'cpp', code:
+`struct splay
+{
+    string klucz;
+    int licznik=1;
+    splay* l;
+    splay* r;
+};
+
+splay* RR_Rotate(splay* k2)
+{
+    splay* k1 = k2->l;
+    k2->l = k1->r;
+    k1->r = k2;
+    return k1;
+}` },
+  { tag: 'C++ · recursion', title: { en: 'Tower of Hanoi', pl: 'Wieże Hanoi' }, text: { en: 'Recursive Tower of Hanoi for any number of towers and disks, printing every move.', pl: 'Rekurencyjne wieże Hanoi dla dowolnej liczby wież i krążków, z wypisaniem każdego ruchu.' }, link: 'it/cpp-data-structures/hanoi',
+    file: 'hanoi.cpp', src: { path: 'it/cpp-data-structures/hanoi/hanoi.cpp', from: 8, to: 64 }, lang: 'cpp', code:
+`void HANOI(int n, vector<int> &v1)
+{
+    if (n == 1)
+    {
+        cout << v1[0] << "-->" << v1[1] <<endl;
+        return;
+    }
+    vector<int> v2(v1);
+    vector<int> v3(v1);
+
+    swap(v2[1], v2[2]);
+    HANOI(n - 1, v2);
+
+    cout << v1[0] << "-->" << v1[1] << endl;
+
+    rotate(v3.begin(), v3.begin() + 1, v3.end());
+    swap(v3[0], v3[1]);
+    HANOI(n - 1, v3);
+}` },
+  { tag: 'C++ · OOP', title: 'Sznur — big numbers', text: { en: 'Adding and subtracting arbitrarily large numbers on a doubly linked list with operator overloading.', pl: 'Dodawanie i odejmowanie dowolnie dużych liczb na liście dwukierunkowej, z przeciążaniem operatorów.' }, link: 'it/cpp-data-structures/sznur-doubly-linked-list',
+    file: 'sznur.cpp', src: { path: 'it/cpp-data-structures/sznur-doubly-linked-list/sznur.cpp', from: 18, to: 80 }, lang: 'cpp', code:
+`void Sznur::wstaw(char r, int ers)
+{
+    Lanc*new1;
+    try
+    {
+        new1=new Lanc;
+    }
+    catch(exception&e)
+    {
+        throw runtime_error("Brak pamienci!");
+    }
+
+    if(ers == 0)
+    {
+        if(Ile==0)
+        {
+            if(r!='+'&&r!='-') throw invalid_argument ("BLAD ZNAKU!");
+            new1->sym=r;` },
+  { tag: 'C++ · algorithms', title: 'Sorting lab', text: { en: 'Quicksort (classic, random pivot, median-of-3, median-of-medians), mergesort, counting sort.', pl: 'Quicksort (klasyczny, losowy pivot, mediana z 3, mediana median), mergesort, sortowanie przez zliczanie.' }, link: 'it/cpp-data-structures/sorting',
+    file: 'quicksort_variants.cpp', src: { path: 'it/cpp-data-structures/sorting/quicksort_variants.cpp', from: 20, to: 96 }, lang: 'cpp', code:
+`int REZ5(int tab[], int left, int right)
+{
+    int mediana = MedianaOfMedians_5and7(tab,left,right,5);
+    swap(tab[mediana], tab[right]);
+    int pivot = tab[right];
+
+    int i =(left -1);
+    for(int j = left; j<= right - 1; j++)
+    {
+        if(tab[j] <= pivot)
+        {
+            i++;
+            swap(tab[i],tab[j]);
+        }
+    }
+
+    swap(tab[i+1],tab[right]);
+    return(i+1);
+}` },
+  { tag: 'Python · graphs', title: 'Graph & string algorithms', text: { en: 'Kruskal, Prim, Floyd–Warshall with path reconstruction, hash tables, Sunday search, LCS.', pl: 'Kruskal, Prim, Floyd–Warshall z odtwarzaniem ścieżki, tablice haszujące, wyszukiwanie Sunday, LCS.' }, link: 'it/python-algorithms',
+    file: 'floyd_warshall_paths.py', src: { path: 'it/python-algorithms/floyd_warshall_paths.py', from: 1, to: 35 }, lang: 'py', code:
+`def get_path(P, u, v):
+    path = [u]
+    while u != v:
+        u = P[u][v]
+        path.append(u)
+
+    return path
+
+N = len(V)        # liczba wierzchołków na wykresie
+P = [[v for v in range(N)] for u in range(N)]
+for k in range(N):
+    for i in range(N):
+        for j in range(N):
+            d = V[i][k] + V[k][j]
+            if V[i][j] > d:
+                V[i][j] = d
+                P[i][j] = k    # numer wierzchołka pośredniego` },
+  { tag: 'HTML · CSS · jQuery', title: { en: 'Interactive map', pl: 'Interaktywna mapa' }, text: { en: 'Clickable map of the districts of the Łódź Voivodeship.', pl: 'Klikalna mapa powiatów województwa łódzkiego.' }, link: 'it/web/z4-interactive-map',
+    file: 'z4.html', src: { path: 'it/web/z4-interactive-map/z4.html', from: 9, to: 60 }, lang: 'html', code:
+`$(document).ready(function () {
+    $("area").hover(function () {
+        var href = $(this).attr("href");
+        $(href).stop();
+        $(href).fadeIn("fast");
+    }, function () {
+        var href = $(this).attr("href");
+        $(href).stop();
+        $(href).fadeOut("fast");
+    });
+});` },
+  { tag: 'Bash · Linux', title: { en: 'Shell scripts', pl: 'Skrypty powłoki' }, text: { en: 'Small system utilities: processes, logins, disk usage of own files.', pl: 'Małe narzędzia systemowe: procesy, logowania, rozmiar własnych plików.' }, link: 'it/linux-bash',
+    file: 'rozmiarwlasnych.sh', src: { path: 'it/linux-bash/rozmiarwlasnych.sh', from: 1, to: 43 }, lang: 'sh', code:
+`for Katalog in $@
+do
+    if [ -d "$Katalog" ]
+    then
+        Pliki=\`ls $Katalog\` 2> /dev/null
+        cd $Katalog
+        for nazwa in $Pliki
+        do
+            owner=\`ls -la $nazwa|cut -d " " -f3\`
+            if [ -f "$nazwa" ] && [ $me == $owner ]
+            then
+                bytes=\`wc -c $nazwa|cut -d " " -f1\`
+                sum=$(( sum+$bytes ))
+            fi
+        done
+    else
+        echo "$Katalog nie jest katalogiem"
+    fi
+    cd
+done` },
 ];
 
 window.resolveSrc = (p) => (/^(https?:|assets\/|\.\/|\/)/.test(p) ? p : BASE + p);
