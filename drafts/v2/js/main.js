@@ -193,6 +193,16 @@ let ticking = false;
 if (!reduce) addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; tick(); }); } }, { passive: true });
 
 document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => {
+  Sound.play('switch');
   LANG = b.textContent.toLowerCase(); localStorage.setItem('lang', LANG); render(false);
+}));
+
+// Home: choosing Graphics / IT plays "blob", then navigates once the sound is heard.
+// Cmd/Ctrl/middle clicks keep normal behaviour (open in a new tab).
+document.querySelectorAll('.split .side').forEach((a) => a.addEventListener('click', (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  Sound.play('blob');
+  setTimeout(() => { location.href = a.href; }, 220);
 }));
 render(true);
