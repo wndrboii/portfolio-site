@@ -52,13 +52,15 @@ a{color:inherit;text-decoration:none}
 .split:has(.it:hover) .gfx .stage{transform:translateX(calc(var(--shift) / -2))}
 .split:has(.it:hover) .it .stage{transform:translateX(calc(var(--shift) / 2))}
 
-/* Graphics half: the eye as an X-ray negative on black. Grey + inverted image, masked by the
-   original's brightness: dark areas stay black, the subject turns into white detail. Static = painted once. */
+/* Graphics half: the eye as an X-ray negative on black.
+   Bottom layer = grey original, top layer = grey inverted, blended with multiply:
+   result = original × inverted -> dark areas stay black, the subject turns into light detail.
+   (No CSS mask: iOS Safari does not apply luminance masks, which showed the plain negative there.) */
 .gfx .stage{background:#000}
-.gfx .bg{position:absolute;inset:0;--eye:url("https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/eye.jpg");
-  background:var(--eye) center/cover no-repeat;filter:grayscale(1) invert(1) contrast(1.35) brightness(1.1);
-  -webkit-mask:var(--eye) center/cover no-repeat;mask:var(--eye) center/cover no-repeat luminance;
-  opacity:.38;transition:opacity 1s var(--ease)}
+.gfx .bg{position:absolute;inset:0;isolation:isolate;background:#000;filter:brightness(2.2) contrast(1.15);opacity:.38;transition:opacity 1s var(--ease)}
+.gfx .bg::before,.gfx .bg::after{content:"";position:absolute;inset:0;
+  background:url("https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/eye.jpg") center/cover no-repeat;filter:grayscale(1)}
+.gfx .bg::after{filter:grayscale(1) invert(1) contrast(1.35);mix-blend-mode:multiply}
 .gfx:hover .bg{opacity:.5}
 
 /* IT half: real code from the repo, pale, behind the glass */
