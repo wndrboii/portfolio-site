@@ -15,16 +15,20 @@ const Sound = (() => {
       fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => { buffers[name] = buf; }).catch(() => {});
     }
   }
-  const init = () => { if (ctx && ctx.state === 'suspended') ctx.resume(); };
-  ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, init, { capture: true, passive: true }));
+  // Resume from any non-running state: Safari uses 'interrupted' (e.g. after Back/Forward cache,
+  // tab switch, sleep), not only 'suspended'. Several gesture events, since browsers differ in which count.
+  const wake = () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); };
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) => addEventListener(ev, wake, { capture: true, passive: true }));
+  addEventListener('pageshow', wake);
 
   // Slight random pitch (±4%) so repeated sounds do not feel mechanical.
   function play(name) {
     if (!ctx || !buffers[name]) return;
+    wake();
     const src = ctx.createBufferSource();
     src.buffer = buffers[name];
     src.playbackRate.value = 0.96 + Math.random() * 0.08;
     src.connect(out); src.start();
   }
-  return { play };
+  return { play, get state() { return ctx ? ctx.state : 'none'; } };
 })();
