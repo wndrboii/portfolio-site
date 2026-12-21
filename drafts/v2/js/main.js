@@ -525,6 +525,13 @@ function pressSound(el, name) {
 }
 
 document.querySelectorAll('.lang button').forEach((b) => pressSound(b, 'switch'));
+
+// Any other press anywhere on the page plays "click", even on empty space (Brief #66).
+// PL/EN keep "switch"; the home halves bind "click" themselves (they also delay navigation).
+const OWN_SOUND = '.lang button, .split .side';
+const anyPress = (e) => !leaving && fresh(e) && !(e.target.closest && e.target.closest(OWN_SOUND));
+document.addEventListener('pointerdown', (e) => { if (e.button === 0 && anyPress(e)) Sound.play('click'); });
+document.addEventListener('click', (e) => { if (e.detail === 0 && anyPress(e)) Sound.play('click'); }); // keyboard: Enter / Space
 document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => {
   LANG = b.textContent.toLowerCase(); localStorage.setItem('lang', LANG); render(false);
 }));
