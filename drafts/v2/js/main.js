@@ -192,25 +192,48 @@ function tick() {
 let ticking = false;
 if (!reduce) addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; tick(); }); } }, { passive: true });
 
+// Sounds start on press (pointerdown), not on 'click', which fires only on release and felt late.
+// Keyboard activation (and el.click()) has no pointerdown: its click has detail === 0, so it plays there.
+// A press handled late (main thread was busy) is skipped: a late sound feels worse than none.
+const STALE_MS = 120;
+let leaving = false; // set once home starts navigating away: no second sound / second navigation
+const fresh = (e) => performance.now() - e.timeStamp < STALE_MS;
+function pressSound(el, name) {
+  el.addEventListener('pointerdown', (e) => { if (e.button === 0 && !leaving && fresh(e)) Sound.play(name); });
+  el.addEventListener('click', (e) => { if (e.detail === 0 && !leaving && fresh(e)) Sound.play(name); });
+}
+
+document.querySelectorAll('.lang button').forEach((b) => pressSound(b, 'switch'));
 document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => {
-  Sound.play('switch');
   LANG = b.textContent.toLowerCase(); localStorage.setItem('lang', LANG); render(false);
 }));
 
-// Home: choosing Graphics / IT plays "click", then navigates once the sound is heard.
-// Cmd/Ctrl/middle clicks keep normal behaviour (open in a new tab).
-document.querySelectorAll('.split .side').forEach((a) => a.addEventListener('click', (e) => {
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-  e.preventDefault();
-  Sound.play('click');
-  Sound.stop(0.18); // background fades out together with the click
-  setTimeout(() => { location.href = a.href; }, 180);
-}));
+// Home: choosing Graphics / IT plays "click"; navigation waits until the click has finished sounding.
+// Cmd/Ctrl/Shift/Alt clicks keep the browser's behaviour (new tab, window, download).
+document.querySelectorAll('.split .side').forEach((a) => {
+  // If this press is the visitor's first gesture, the background loop would start right now and be
+  // cut a moment later (a short blip of it). Cancel it while it has not been heard yet.
+  a.addEventListener('pointerdown', () => Sound.cancelPending());
+  pressSound(a, 'click');
+  a.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // new tab / window / download: browser default
+    e.preventDefault();
+    if (leaving) return;
+    leaving = true;
+    const wait = Math.min(400, Sound.remaining('click') * 1000 + 20);
+    Sound.stop(Math.max(0.06, wait / 1000)); // background fades out together with the click
+    setTimeout(() => { location.href = a.href; }, wait);
+  });
+});
 
-// Home only: background loop until the visitor leaves. Restarted when coming back via Back (bfcache).
+// Home only: background loop until the visitor leaves. It starts with the first gesture
+// (browser rule); a gesture anywhere except the two halves re-arms it if it was cancelled.
 if (document.querySelector('.split')) {
+  const arm = (e) => { if (!leaving && !(e.target.closest && e.target.closest('.split .side'))) Sound.loop('fon'); };
   Sound.loop('fon');
-  addEventListener('pageshow', (e) => { if (e.persisted) Sound.loop('fon'); });
+  addEventListener('pointerdown', arm, true);
+  addEventListener('keydown', arm, true);
+  addEventListener('pageshow', (e) => { if (e.persisted) { leaving = false; Sound.loop('fon'); } });
   addEventListener('pagehide', () => Sound.stop(0));
 }
 render(true);
