@@ -11,7 +11,7 @@ const UI = {
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
-const narrow = matchMedia('(max-width: 760px)'); // phone layout, same breakpoint as the CSS
+const narrow = matchMedia('(max-width: 760px) and (orientation: portrait)'); // phone home layout, same query as the CSS
 
 /* ---------- Graphics ---------- */
 function media(w) {
@@ -267,75 +267,29 @@ function glassTilt(el, zone, { max = 7, lift = 0, skip = () => false } = {}) {
 }
 
 /* ---------- Home on a phone: no hover, so the glass slowly "breathes" (Brief #62) ----------
-   One clock drives both lenses with the same angles. Their transform-origin is the shared seam,
-   so the two pieces tilt as one plate. The light (--mx) is placed in band space: the gfx piece
-   is the left half of the band, the it piece the right half, so it slides across the seam. */
-function glassBreathe(lenses) {
+   One clock drives the shared glass and both labels with the same angles; the glass turns around
+   its centre and the labels around the same point (the middle of the seam), so they move as one. */
+function glassBreathe(els) {
   let raf = 0, t0 = 0;
   const loop = (now) => {
-    if (!narrow.matches) { raf = 0; lenses.forEach((l) => ['--rx', '--ry', '--z', '--go'].forEach((v) => l.style.removeProperty(v))); return; }
+    if (!narrow.matches) { raf = 0; els.forEach((l) => ['--rx', '--ry', '--z', '--go'].forEach((v) => l.style.removeProperty(v))); return; }
     t0 = t0 || now;
     const t = now / 1000, fade = Math.min(1, (now - t0) / 1500); // ease in from flat
     const rx = Math.sin(t * 0.8) * 4 * fade, ry = Math.sin(t * 0.55 + 1) * 6 * fade;
-    const bx = 0.5 - 0.35 * Math.sin(t * 0.55 + 1), my = 50 + 25 * Math.sin(t * 0.8); // light faces the raised edge
+    const mx = 50 - 35 * Math.sin(t * 0.55 + 1), my = 50 + 25 * Math.sin(t * 0.8); // light faces the raised edge
     const go = (0.55 + 0.2 * Math.sin(t * 0.4)) * fade;
-    lenses.forEach((l) => {
-      const part = l.closest('.it') ? 1 : 0;
+    els.forEach((l) => {
       l.style.setProperty('--rx', rx.toFixed(2) + 'deg');
       l.style.setProperty('--ry', ry.toFixed(2) + 'deg');
       l.style.setProperty('--z', '0px');
       l.style.setProperty('--go', go.toFixed(3));
-      l.style.setProperty('--mx', ((bx * 2 - part) * 100).toFixed(1) + '%');
+      l.style.setProperty('--mx', mx.toFixed(1) + '%');
       l.style.setProperty('--my', my.toFixed(1) + '%');
     });
     raf = requestAnimationFrame(loop);
   };
   const start = () => { if (narrow.matches && !raf) { t0 = 0; raf = requestAnimationFrame(loop); } };
   narrow.addEventListener('change', start); start();
-}
-
-/* ---------- Home: fill the glass with an aligned copy of what is behind it ----------
-   Desktop: each glass shows a copy of its own half. Phone (Brief #62): both pieces show a copy of
-   the whole screen (eye | divider | code), so the frost blurs the divider too and the two pieces
-   read as one plate of frosted glass. */
-function buildThrough() {
-  const one = narrow.matches, split = document.querySelector('.split');
-  const stages = [...split.querySelectorAll('.side > .stage')];
-  const pos = (el) => { let x = 0, y = 0; for (let n = el; n && n !== split; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } return [x, y]; };
-  document.querySelectorAll('.side').forEach((side) => {
-    const stage = side.querySelector('.stage'), plate = side.querySelector('.plate'), lens = plate.parentElement;
-    const srcs = one ? stages : [stage];
-    let th = plate.querySelector('.through');
-    if (th && th.dataset.one !== String(one)) { th.remove(); th = null; } // layout switched
-    if (!th) {
-      th = document.createElement('div'); th.className = 'through'; th.dataset.one = String(one);
-      srcs.forEach((st) => {
-        const host = one ? document.createElement('div') : th;
-        if (one) { host.className = 'th-layer' + (st.closest('.it') ? ' th-it' : ''); th.appendChild(host); }
-        st.querySelectorAll(':scope > .bg, :scope > .code-bg').forEach((n) => host.appendChild(n.cloneNode(true)));
-      });
-      plate.prepend(th);
-      // Keep the aura inside the glass in step with the one behind it
-      const anims = srcs.flatMap((st) => st.getAnimations({ subtree: true })).filter((a) => !th.contains(a.effect.target));
-      th.getAnimations({ subtree: true }).forEach((a, i) => { if (anims[i]) a.currentTime = anims[i].currentTime; });
-    }
-    // offsetLeft/Top ignore transforms, so this stays correct while the plate tilts
-    const w = lens.offsetWidth, h = lens.offsetHeight;
-    if (one) {
-      const [lx, ly] = pos(lens);
-      th.querySelectorAll('.th-layer').forEach((layer, i) => {
-        const [sx, sy] = pos(stages[i]);
-        Object.assign(layer.style, { left: sx + 'px', top: sy + 'px', width: stages[i].offsetWidth + 'px', height: stages[i].offsetHeight + 'px' });
-      });
-      // Both pieces magnify around the middle of the seam, so their copies line up there
-      const ox = side.classList.contains('gfx') ? w : 0;
-      Object.assign(th.style, { left: -lx - 1 + 'px', top: -ly - 1 + 'px', width: split.offsetWidth + 'px', height: split.offsetHeight + 'px',
-        transformOrigin: `${lx + ox}px ${ly + h / 2}px` });
-    } else {
-      Object.assign(th.style, { left: -lens.offsetLeft - 1 + 'px', top: -lens.offsetTop - 1 + 'px', width: stage.offsetWidth + 'px', height: stage.offsetHeight + 'px',
-        transformOrigin: `${lens.offsetLeft + w / 2}px ${lens.offsetTop + h / 2}px` });
-    }
-  });
 }
 
 /* ---------- Graphics: about, tools, experience drum, "selected work" divider, contact ---------- */
@@ -480,7 +434,6 @@ function render(first) {
   const gc = document.getElementById('gfx-contact'); if (gc) renderContact(gc);
   const it = document.getElementById('it-feed'); if (it) renderIT(it);
   if (first) document.querySelectorAll('.code-bg').forEach((bg) => { bg.textContent = IT.map((p) => p.code).join('\n\n'); });
-  if (first && document.querySelector('.split')) { buildThrough(); addEventListener('resize', buildThrough); }
   document.querySelectorAll('[data-ui]').forEach((el) => { el.textContent = UI[LANG][el.dataset.ui]; });
   document.querySelectorAll('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === LANG)));
   // Reveal on scroll; on language switch show everything at once (no re-animation)
@@ -494,7 +447,7 @@ function render(first) {
     // On the narrow layout the halves form one plate, so they breathe together instead
     if (first) document.querySelectorAll('.lens[data-tilt]').forEach((l) => glassTilt(l, l.closest('.side'), { max: 9, lift: 60, skip: () => narrow.matches }));
   }
-  if (first && !reduce) { const lenses = [...document.querySelectorAll('.lens[data-tilt]')]; if (lenses.length) glassBreathe(lenses); }
+  if (first && !reduce && document.querySelector('.glass')) glassBreathe([...document.querySelectorAll('.lens[data-tilt], .glass')]);
   tick();
 }
 
