@@ -37,7 +37,11 @@ a{color:inherit;text-decoration:none}
 .nav .links{display:flex;gap:var(--s-lg)}
 .nav .links a{opacity:.6;transition:opacity .2s}
 .nav .links a:hover,.nav .links a[aria-current=page]{opacity:1}
-.nav .lang button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;opacity:.5;padding:4px}
+.nav .lang button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;opacity:.5;padding:4px 6px}
+/* Tap zones >= 44px tall (Brief #59): invisible hit area, layout unchanged */
+.nav a,.nav .lang button,footer a,.contact a,.proj .link,.facts dd a{position:relative}
+.nav a::after,.nav .lang button::after,footer a::after,.contact a::after,.proj .link::after,.facts dd a::after{content:"";position:absolute;left:-8px;right:-8px;top:50%;height:44px;transform:translateY(-50%)}
+.nav .lang button::after{left:0;right:0}
 .nav .lang button[aria-pressed=true]{opacity:1}
 
 /* ---------- Home: split ----------
@@ -205,7 +209,7 @@ body.page-gfx{background:#050505}
 .deck-caps{display:none}
 .deck-stack{margin-top:var(--s-xl)}
 .deck-pile{display:grid;gap:clamp(40px,6vh,72px)}
-.deck-card .frame{border-radius:10px;background:none}
+.deck-card .frame{background:none}
 .deck-card .frame img{width:100%;height:auto}
 .deck-card .cap{max-width:60ch}
 .deck-cloud{position:relative;display:block;margin:0 0 var(--s-md);width:min(60vw,280px);pointer-events:none;z-index:5;opacity:.92;
@@ -317,7 +321,7 @@ body.page-gfx{background:#050505}
 
 /* Contact */
 .contact{text-align:center;padding:var(--s-section) var(--s-lg) var(--s-xxl);border-top:1px solid rgba(255,255,255,.1)}
-.email{display:block;margin:var(--s-lg) auto var(--s-sm);background:none;border:0;color:#fff;cursor:pointer;font-size:clamp(34px,6.4vw,92px);line-height:1.05;letter-spacing:-.02em;
+.email{display:block;margin:var(--s-lg) auto var(--s-lg);background:none;border:0;color:#fff;cursor:pointer;font-size:clamp(34px,6.4vw,92px);line-height:1.05;letter-spacing:-.02em;
   overflow-wrap:anywhere;transition:opacity .3s}
 .email:hover{opacity:.75}
 /* Serif "1" reads like "l" — digits in the e-mail use the sans font */
@@ -348,7 +352,6 @@ body.page-gfx{background:#050505}
 .in .code .n{color:#b5530b}
 .in .code .c{color:#8e8e93;font-style:italic}
 
-.btn{display:inline-block;background:var(--primary);color:#fff;padding:11px 22px;border-radius:9999px;transition:transform .15s}
 .btn:active{transform:scale(.95)}
 footer{padding:var(--s-xxl) var(--s-lg);font-size:12px;color:var(--muted);text-align:center}
 
@@ -381,7 +384,7 @@ footer{padding:var(--s-xxl) var(--s-lg);font-size:12px;color:var(--muted);text-a
   .drum{height:400px}
   .drum li{grid-template-columns:5.2em 1fr;gap:var(--s-md)}
   .tool{padding:0 var(--s-xl)}
-  .nav .links{display:none}
+  .nav .links{gap:var(--s-md)}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
