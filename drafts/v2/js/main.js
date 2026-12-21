@@ -442,6 +442,13 @@ function renderColophon(dl) {
   dl.innerHTML = COLOPHON.map(([k, v], i) => `<dt style="--i:${i * 2}">${esc(t(k))}</dt><dd style="--i:${i * 2 + 1}">${
     v === null ? `<a href="${SOURCE}" target="_blank" rel="noopener">github.com/wndrboii/portfolio-site ↗</a>` : esc(t(v))}</dd>`).join('');
 }
+function showColophon(shell) {
+  const foot = shell.closest('footer');
+  const r = foot.getBoundingClientRect();
+  if (r.bottom <= innerHeight) return; // already fully visible
+  const target = r.height > innerHeight ? shell : foot; // taller than the screen: show the list from its top
+  target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: r.height > innerHeight ? 'start' : 'end' });
+}
 document.querySelectorAll('.col-toggle').forEach((btn) => {
   const shell = document.getElementById(btn.getAttribute('aria-controls'));
   btn.addEventListener('click', () => {
@@ -449,7 +456,11 @@ document.querySelectorAll('.col-toggle').forEach((btn) => {
     btn.setAttribute('aria-expanded', String(open));
     shell.classList.toggle('open', open);
     shell.inert = !open; // closed list: links not reachable by Tab
-    if (open && !reduce) setTimeout(() => shell.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200);
+    if (open && reduce) showColophon(shell); // no transition, so no transitionend
+  });
+  // Scroll only once the list has its full height (scrolling mid-animation stops short, list stays below the fold)
+  shell.addEventListener('transitionend', (e) => {
+    if (e.target === shell && e.propertyName === 'grid-template-rows' && shell.classList.contains('open')) showColophon(shell);
   });
   shell.inert = true;
 });

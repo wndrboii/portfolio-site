@@ -359,11 +359,10 @@ footer{padding:var(--s-xxl) var(--s-lg);font-size:12px;color:var(--muted);text-a
 .col-toggle::after{content:"";position:absolute;left:-8px;right:-8px;top:50%;height:44px;transform:translateY(-50%)}
 .col-toggle .chev{display:inline-block;transition:transform .5s var(--ease)}
 .col-toggle[aria-expanded="true"] .chev{transform:rotate(180deg)}
-.col-toggle:focus-visible{outline:2px solid var(--primary);outline-offset:4px}
 .col-shell{display:grid;grid-template-rows:0fr;transition:grid-template-rows .6s var(--ease)}
 .col-shell>div{overflow:hidden;min-height:0}
 .col-shell.open{grid-template-rows:1fr}
-.col-list{max-width:520px;margin:0 auto;padding-top:var(--s-xl);display:grid;grid-template-columns:auto 1fr;gap:10px var(--s-lg);text-align:left;font-size:14px;letter-spacing:-.224px}
+.col-list{max-width:520px;margin:0 auto;padding-top:var(--s-xl);display:grid;grid-template-columns:auto 1fr;gap:var(--s-sm) var(--s-lg);text-align:left;font-size:14px;letter-spacing:-.224px}
 .col-list dt{color:var(--muted)}
 .col-list dd{color:var(--ink);margin:0;overflow-wrap:anywhere}
 .col-list a{color:var(--primary)}
@@ -372,7 +371,11 @@ footer{padding:var(--s-xxl) var(--s-lg);font-size:12px;color:var(--muted);text-a
 .theme-dark .col-list a{color:var(--primary-dark)}
 .col-list>*{opacity:0;transform:translateY(8px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
 .open .col-list>*{opacity:1;transform:none;transition-delay:calc(var(--i,0) * 40ms + 120ms)}
-@media (max-width:420px){.col-list{grid-template-columns:1fr;gap:2px}.col-list dd{margin-bottom:10px}}
+@media (max-width:420px){
+  .col-list{grid-template-columns:1fr;gap:4px}.col-list dd{margin-bottom:var(--s-sm)}
+  /* footer wraps here: the toggle gets its own line, so its tap zone never covers the link above and no "·" hangs */
+  .col-sep{display:none}.col-toggle{display:block;width:fit-content;margin:var(--s-lg) auto 0}
+}
 @media (prefers-reduced-motion:reduce){.col-shell,.col-toggle .chev,.col-list>*{transition:none}}
 
 /* Reveal */
