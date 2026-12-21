@@ -529,23 +529,33 @@ document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('cli
   LANG = b.textContent.toLowerCase(); localStorage.setItem('lang', LANG); render(false);
 }));
 
-// Home: choosing Graphics / IT plays "click"; navigation waits until the click has finished sounding.
+// Links that leave the page: the sound plays first, navigation waits until it has finished sounding.
 // Cmd/Ctrl/Shift/Alt clicks keep the browser's behaviour (new tab, window, download).
-document.querySelectorAll('.split .side').forEach((a) => {
-  // If this press is the visitor's first gesture, the background loop would start right now and be
-  // cut a moment later (a short blip of it). Cancel it while it has not been heard yet.
-  a.addEventListener('pointerdown', () => Sound.cancelPending());
-  pressSound(a, 'click');
+function soundLink(a, name) {
+  pressSound(a, name);
   a.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // new tab / window / download: browser default
     e.preventDefault();
     if (leaving) return;
     leaving = true;
-    const wait = Math.min(400, Sound.remaining('click') * 1000 + 20);
-    Sound.stop(Math.max(0.06, wait / 1000)); // background fades out together with the click
+    const wait = Math.min(400, Sound.remaining(name) * 1000 + 20);
+    Sound.stop(Math.max(0.06, wait / 1000)); // home: background fades out together with the click
     setTimeout(() => { location.href = a.href; }, wait);
   });
+}
+addEventListener('pageshow', (e) => { if (e.persisted) leaving = false; }); // back from the next page: links work again
+
+// Graphics and IT each have their own click, on the home halves and in the top bar alike.
+const linkSound = (a) => (a.getAttribute('href') === 'it.html' ? 'it' : 'gfx');
+
+document.querySelectorAll('.split .side').forEach((a) => {
+  // If this press is the visitor's first gesture, the background loop would start right now and be
+  // cut a moment later (a short blip of it). Cancel it while it has not been heard yet.
+  a.addEventListener('pointerdown', () => Sound.cancelPending());
+  soundLink(a, linkSound(a));
 });
+
+document.querySelectorAll('.nav .links a').forEach((a) => soundLink(a, linkSound(a)));
 
 // Home only: background loop until the visitor leaves. It starts with the first gesture
 // (browser rule); a gesture anywhere except the two halves re-arms it if it was cancelled.
@@ -554,7 +564,7 @@ if (document.querySelector('.split')) {
   Sound.loop('fon');
   addEventListener('pointerdown', arm, true);
   addEventListener('keydown', arm, true);
-  addEventListener('pageshow', (e) => { if (e.persisted) { leaving = false; Sound.loop('fon'); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) Sound.loop('fon'); });
   addEventListener('pagehide', () => Sound.stop(0));
 }
 render(true);

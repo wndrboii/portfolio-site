@@ -1,10 +1,11 @@
 // UI sounds (own sounds, made in FL Studio). Web Audio: decoded once, low latency.
 // Browsers only allow audio after a user gesture, so the context starts suspended and is resumed on the first one.
 const Sound = (() => {
-  const FILES = { switch: 'sounds/switch.wav', blob: 'sounds/blob.wav', click: 'sounds/click.wav', fon: 'sounds/fon.m4a' };
-  const PRELOAD = ['switch', 'blob', 'click']; // short UI sounds on every page; loops are loaded only where used
+  const FILES = { switch: 'sounds/switch.wav', blob: 'sounds/blop2.wav', gfx: 'sounds/click3.wav', it: 'sounds/click2.wav', fon: 'sounds/fon2.m4a' };
+  const PRELOAD = ['switch', 'blob', 'gfx', 'it']; // short UI sounds on every page; loops are loaded only where used
   const VOLUME = 1;      // UI sounds: original loudness, as exported from FL Studio
-  const LOOP_VOLUME = 1; // background loop: original loudness
+  const LOOP_VOLUME = 0.35; // background loop, share of the original loudness
+  const GAIN = { it: 0.5 }; // per-sound volume; sounds not listed play at 1
   const CUT = 0.006;     // s: fade used when a new sound cuts the previous one (no click artefact)
   let ctx, out;
   const buffers = {};
@@ -53,7 +54,7 @@ const Sound = (() => {
     wake();
     const t = ctx.currentTime;
     if (voices[name]) cut(voices[name], t);
-    const g = ctx.createGain(); g.connect(out);
+    const g = ctx.createGain(); g.gain.value = GAIN[name] ?? 1; g.connect(out);
     const src = ctx.createBufferSource();
     src.buffer = buffers[name];
     const rate = 0.96 + Math.random() * 0.08;
@@ -132,7 +133,7 @@ const Sound = (() => {
 
   // Diagnostics: open any page with ?debug — a small panel shows the code version, audio state and
   // the real output lag (how long after start() a sound is actually heard). Measures the browser, not the code.
-  const VERSION = 'sound-5';
+  const VERSION = 'sound-8';
   if (/[?&]debug\b/.test(location.search) && ctx) addEventListener('DOMContentLoaded', () => {
     const box = document.createElement('pre');
     box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;margin:0;padding:8px 10px;font:11px/1.4 ui-monospace,monospace;background:rgba(0,0,0,.8);color:#7f7;border-radius:6px;pointer-events:none;white-space:pre';
