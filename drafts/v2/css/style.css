@@ -354,6 +354,26 @@ body.page-gfx{background:#050505}
 
 .btn:active{transform:scale(.95)}
 footer{padding:var(--s-xxl) var(--s-lg);font-size:12px;color:var(--muted);text-align:center}
+/* Colophon (Brief #65): footer link opens a quiet spec list; height animates via grid rows, rows fade in one by one */
+.col-toggle{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;position:relative}
+.col-toggle::after{content:"";position:absolute;left:-8px;right:-8px;top:50%;height:44px;transform:translateY(-50%)}
+.col-toggle .chev{display:inline-block;transition:transform .5s var(--ease)}
+.col-toggle[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.col-toggle:focus-visible{outline:2px solid var(--primary);outline-offset:4px}
+.col-shell{display:grid;grid-template-rows:0fr;transition:grid-template-rows .6s var(--ease)}
+.col-shell>div{overflow:hidden;min-height:0}
+.col-shell.open{grid-template-rows:1fr}
+.col-list{max-width:520px;margin:0 auto;padding-top:var(--s-xl);display:grid;grid-template-columns:auto 1fr;gap:10px var(--s-lg);text-align:left;font-size:14px;letter-spacing:-.224px}
+.col-list dt{color:var(--muted)}
+.col-list dd{color:var(--ink);margin:0;overflow-wrap:anywhere}
+.col-list a{color:var(--primary)}
+.theme-dark .col-list dt{color:var(--muted-dark)}
+.theme-dark .col-list dd{color:#f5f5f7}
+.theme-dark .col-list a{color:var(--primary-dark)}
+.col-list>*{opacity:0;transform:translateY(8px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.open .col-list>*{opacity:1;transform:none;transition-delay:calc(var(--i,0) * 40ms + 120ms)}
+@media (max-width:420px){.col-list{grid-template-columns:1fr;gap:2px}.col-list dd{margin-bottom:10px}}
+@media (prefers-reduced-motion:reduce){.col-shell,.col-toggle .chev,.col-list>*{transition:none}}
 
 /* Reveal */
 .reveal{opacity:0;transform:translateY(40px);transition:opacity 1s var(--ease),transform 1s var(--ease)}

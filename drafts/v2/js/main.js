@@ -4,9 +4,9 @@ let LANG = localStorage.getItem('lang') || (navigator.language.startsWith('pl') 
 const t = (v) => (v && typeof v === 'object' ? (v[LANG] ?? v.en ?? '') : (v ?? ''));
 const UI = {
   en: { enter: 'Enter →', code: 'Code on GitHub →', soon: 'in progress · ships with the site', gfxSub: '3D, motion, game marketing and brand identity.', itSub: 'QA, algorithms and web — real code from university projects and beyond.',
-    about: 'About', tools: 'Tools', exp: 'Experience', contact: 'Contact', copy: 'Click to copy', write: 'Click to write', copied: 'Copied to clipboard', email: 'Email', github: 'GitHub' },
+    about: 'About', tools: 'Tools', exp: 'Experience', contact: 'Contact', copy: 'Click to copy', write: 'Click to write', copied: 'Copied to clipboard', email: 'Email', github: 'GitHub', madeHow: 'How this site is made' },
   pl: { enter: 'Wejdź →', code: 'Kod na GitHubie →', soon: 'w trakcie · razem ze stroną', gfxSub: '3D, motion, grafika dla gier i identyfikacja marek.', itSub: 'QA, algorytmy i web — prawdziwy kod z projektów na studiach i nie tylko.',
-    about: 'O mnie', tools: 'Narzędzia', exp: 'Doświadczenie', contact: 'Kontakt', copy: 'Kliknij, aby skopiować', write: 'Kliknij, aby napisać', copied: 'Skopiowano do schowka', email: 'E-mail', github: 'GitHub' },
+    about: 'O mnie', tools: 'Narzędzia', exp: 'Doświadczenie', contact: 'Kontakt', copy: 'Kliknij, aby skopiować', write: 'Kliknij, aby napisać', copied: 'Skopiowano do schowka', email: 'E-mail', github: 'GitHub', madeHow: 'Jak powstała ta strona' },
 };
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -427,12 +427,40 @@ const io = new IntersectionObserver((es) => es.forEach((e) => {
 }), { threshold: 0.12 });
 let frames = [];
 
+/* ---------- Colophon in the footer: the site itself is part of the portfolio (Brief #65) ---------- */
+const SOURCE = 'https://github.com/wndrboii/portfolio-site';
+const COLOPHON = [
+  [{ en: 'Design & code', pl: 'Projekt i kod' }, { en: 'Bahdan Sakalouski, from scratch. No framework, no template.', pl: 'Bahdan Sakalouski, od zera. Bez frameworka i szablonu.' }],
+  [{ en: 'Stack', pl: 'Technologie' }, 'HTML, CSS, JavaScript'],
+  [{ en: 'Type', pl: 'Kroje' }, 'Instrument Serif, SF Pro'],
+  [{ en: 'Sound', pl: 'Dźwięk' }, { en: 'My own, made in FL Studio', pl: 'Własne, zrobione w FL Studio' }],
+  [{ en: 'Testing', pl: 'Testy' }, { en: 'Manual QA and a UX audit before every release', pl: 'Ręczne testy QA i audyt UX przed każdym wydaniem' }],
+  ['Hosting', 'Vercel'],
+  [{ en: 'Source', pl: 'Kod' }, null],
+];
+function renderColophon(dl) {
+  dl.innerHTML = COLOPHON.map(([k, v], i) => `<dt style="--i:${i * 2}">${esc(t(k))}</dt><dd style="--i:${i * 2 + 1}">${
+    v === null ? `<a href="${SOURCE}" target="_blank" rel="noopener">github.com/wndrboii/portfolio-site ↗</a>` : esc(t(v))}</dd>`).join('');
+}
+document.querySelectorAll('.col-toggle').forEach((btn) => {
+  const shell = document.getElementById(btn.getAttribute('aria-controls'));
+  btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    shell.classList.toggle('open', open);
+    shell.inert = !open; // closed list: links not reachable by Tab
+    if (open && !reduce) setTimeout(() => shell.scrollIntoView({ behavior: 'smooth', block: 'end' }), 200);
+  });
+  shell.inert = true;
+});
+
 function render(first) {
   document.documentElement.lang = LANG;
   const gp = document.getElementById('gfx-profile'); if (gp) renderProfile(gp);
   const g = document.getElementById('graphics-feed'); if (g) renderGraphics(g);
   const gc = document.getElementById('gfx-contact'); if (gc) renderContact(gc);
   const it = document.getElementById('it-feed'); if (it) renderIT(it);
+  const cl = document.getElementById('colophon-list'); if (cl) renderColophon(cl);
   if (first) document.querySelectorAll('.code-bg').forEach((bg) => { bg.textContent = IT.map((p) => p.code).join('\n\n'); });
   document.querySelectorAll('[data-ui]').forEach((el) => { el.textContent = UI[LANG][el.dataset.ui]; });
   document.querySelectorAll('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === LANG)));
