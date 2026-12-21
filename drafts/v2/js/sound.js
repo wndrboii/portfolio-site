@@ -64,6 +64,32 @@ const Sound = (() => {
     src.onended = () => { if (voices[name] === v) delete voices[name]; g.disconnect(); };
   }
 
+  // Drum tick: synthesised, a dry ~10 ms click (filtered noise burst), quiet. No file to load.
+  // Only after the first gesture (scrolling alone does not unlock audio in browsers); throttled so a fast
+  // scroll past several entries gives separate ticks, not a buzz.
+  let noise = null, lastTick = 0;
+  function tick() {
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    if (t - lastTick < 0.045) return;
+    lastTick = t;
+    if (!noise) {
+      noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.02), ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.value = 3200 * (0.94 + Math.random() * 0.12);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.001);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
+    src.connect(bp); bp.connect(g); g.connect(out);
+    src.start(t); src.stop(t + 0.02);
+    src.onended = () => g.disconnect();
+  }
+
   // Seconds until the current voice of a sound stops being audible (0 if silent).
   function remaining(name) {
     const v = voices[name];
@@ -132,7 +158,7 @@ const Sound = (() => {
   });
 
   return {
-    play, remaining, loop, stop, cancelPending,
+    play, tick, remaining, loop, stop, cancelPending,
     get state() { return ctx ? ctx.state : 'none'; },
     get looping() { return bg.started ? bg.name : null; },
   };

@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graphics — Bahdan Sakalouski</title>
+<link rel="preload" href="fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body class="theme-dark">
+<body class="theme-dark page-gfx">
 <div class="grid-bg" aria-hidden="true"></div>
 <nav class="nav">
   <a class="name" href="index.html">Bahdan Sakalouski</a>
@@ -14,11 +15,17 @@
   <div class="lang"><button aria-pressed="false">PL</button><button aria-pressed="true">EN</button></div>
 </nav>
 <div class="page-fade">
-  <header class="page-head"><h1>Graphics</h1><p data-ui="gfxSub"></p></header>
+  <header class="page-head gfx-head">
+    <div class="ghost-eye" aria-hidden="true"></div>
+    <h1>Graphics</h1><p data-ui="gfxSub"></p>
+  </header>
+  <div id="gfx-profile"></div>
   <div id="graphics-feed"></div>
+  <div id="gfx-contact"></div>
   <footer>Draft v2 · <a href="it.html">IT →</a></footer>
 </div>
 <script src="js/content.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/main.js"></script>
 </body>

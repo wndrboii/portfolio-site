@@ -6,3 +6,10 @@ dist/
 .env*
 .claude/settings.local.json
 docs/private/
+
+# Raw sources and private files (web-ready copies live in drafts/v2/assets)
+/3D/
+/Steam/
+/tekst/
+/sounds ref.mp3
+/drafts/v2/sounds/fon.wav
