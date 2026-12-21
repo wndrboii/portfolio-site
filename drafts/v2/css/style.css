@@ -67,10 +67,10 @@ a{color:inherit;text-decoration:none}
    result = original × inverted -> dark areas stay black, the subject turns into light detail.
    (No CSS mask: iOS Safari does not apply luminance masks, which showed the plain negative there.) */
 .gfx .stage{background:#000}
-.gfx .bg{position:absolute;inset:0;isolation:isolate;background:#000;filter:brightness(2.2) contrast(1.15);opacity:.38;transition:opacity 1s var(--ease)}
-.gfx .bg::before,.gfx .bg::after{content:"";position:absolute;inset:0;
+:is(.gfx,.through) .bg{position:absolute;inset:0;isolation:isolate;background:#000;filter:brightness(2.2) contrast(1.15);opacity:.38;transition:opacity 1s var(--ease)}
+:is(.gfx,.through) .bg::before,:is(.gfx,.through) .bg::after{content:"";position:absolute;inset:0;
   background:url("https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/graphics/3d-render/eye.jpg") center/cover no-repeat;filter:grayscale(1)}
-.gfx .bg::after{filter:grayscale(1) invert(1) contrast(1.35);mix-blend-mode:multiply}
+:is(.gfx,.through) .bg::after{filter:grayscale(1) invert(1) contrast(1.35);mix-blend-mode:multiply}
 .gfx:hover .bg{opacity:.5}
 
 /* IT half: real code from the repo, pale, behind the glass */
@@ -360,12 +360,40 @@ footer{padding:var(--s-xxl) var(--s-lg);font-size:12px;color:var(--muted);text-a
 .reveal.in{opacity:1;transform:none}
 
 @media (max-width:760px){
-  .side.gfx{height:50%}
-  .side.it{left:0;top:50%;width:100%;height:50%}
+  /* Phone home (Brief #62): still left / right. The eye fills the screen and the divider cuts it
+     (only its left half shows). One glass the size of an upright phone sits on the divider:
+     dark glass over the eye on the left, white glass over the code on the right, the same frost
+     on both so they read as one plate. Both pieces turn around the same point on the seam,
+     so they stay joined when tilted. */
+  .side.it{left:50%;width:50%;box-shadow:none}
   .stage{left:0;width:100%}
   .split:has(.side:hover) .side,.split:has(.side:hover) .stage{transform:none!important}
-  .lens{width:min(70vw,300px);height:min(27svh,220px)}
-  .label .go{opacity:1;transform:none}
+  /* Whole glass ≈ a phone held upright (≈1:2): each half is a quarter of its height wide */
+  .lens{--w:min(37vw,210px);width:var(--w);height:min(calc(var(--w) * 4),70svh);margin:auto 0}
+  .gfx .lens{left:auto;right:calc(50% - 2px)} /* tucks 2px under the IT half: no light hairline at the seam */
+  .it .lens{left:0;right:auto}
+  .gfx .plate,.gfx .lens .label{transform-origin:100% 50%}
+  .it .plate,.it .lens .label{transform-origin:0 50%}
+  .gfx .plate{border-right:0}
+  .it .plate{border-left:0}
+  .gfx .rim{padding:1px 0 1px 1px}
+  .it .rim{padding:1px 1px 1px 0}
+  .lens .label{padding:0 var(--s-xs)}
+  /* Frosted glass: both pieces blur a copy of the whole screen (built in buildThrough), so the
+     divider melts into a soft black-to-white fade inside the glass. Same tint, edge and light on
+     both pieces, so nothing marks the seam. */
+  .gfx .plate .through,.it .plate .through{filter:blur(8px)} /* .it needs the same weight as the desktop 2.5px rule */
+  .through .th-layer{position:absolute;overflow:hidden;background:#000}
+  .through .th-it{background:var(--parchment)}
+  .gfx .plate::after,.it .plate::after{background:rgba(255,255,255,.06)}
+  .gfx .plate,.it .plate{border-color:rgba(255,255,255,.3);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.45)}
+  .gfx .glare,.it .glare{background:radial-gradient(70% 60% at var(--mx) var(--my),rgba(255,255,255,.22),rgba(255,255,255,0) 70%)}
+  .it .rim{background:radial-gradient(180px circle at var(--mx) var(--my),#fff,rgba(150,190,255,.55) 35%,rgba(255,90,200,.25) 55%,transparent 75%)}
+  .label h2{font-size:34px}
+  .gfx .label h2{font-size:40px}
+  .label .kicker{font-size:10px;letter-spacing:0}
+  .label .go{opacity:1;transform:none;margin-top:var(--s-sm);font-size:13px}
   .intro{top:60px;bottom:auto}
   .code-bg{padding:var(--s-lg);font-size:11px}
   .proj{grid-template-columns:1fr}
