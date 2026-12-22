@@ -344,13 +344,52 @@ function renderContact(root) {
     <a class="gh" href="${esc(P.github)}" target="_blank" rel="noopener">${UI[LANG].github} →</a></section>`;
   const btn = root.querySelector('.email'), hint = root.querySelector('.hint');
   pressSound(btn, 'blob');
-  let timer = 0;
+  const landsIn = initEnvelope(btn, hint);
+  let timer = 0, sayTimer = 0;
   btn.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(P.email); }
     catch { location.href = `mailto:${P.email}`; return; } // no clipboard (old browser / no permission): open mail app instead
-    hint.textContent = UI[LANG].copied; clearTimeout(timer);
-    timer = setTimeout(() => { hint.textContent = UI[LANG].copy; }, 2200);
+    clearTimeout(timer); clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => { // the caption changes when the envelope lands in it
+      hint.textContent = UI[LANG].copied;
+      if (!reduce) hint.animate([{ transform: 'none' }, { transform: 'scale(1.06,.86)', offset: 0.25 }, { transform: 'scale(.98,1.05)', offset: 0.6 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
+      timer = setTimeout(() => { hint.textContent = UI[LANG].copy; }, 2200);
+    }, landsIn());
   });
+}
+
+// E-mail copy: an envelope pops out of the address under the finger and falls into the caption.
+// Timed to blop2.wav: it pops on the "blop" (~0.12 s) and lands on the first echo (~0.45 s).
+// Starts on press, together with the sound. Returns a function: ms left until the landing.
+function initEnvelope(btn, hint) {
+  if (reduce || !canCopy()) return () => 0;
+  const FALL_MS = 450, OUT = 'cubic-bezier(.23,1,.32,1)', GRAVITY = 'cubic-bezier(.5,0,.9,.6)';
+  const box = btn.parentElement;
+  box.insertAdjacentHTML('beforeend', '<svg class="envelope" viewBox="0 0 34 24" aria-hidden="true"><path class="paper" d="M0 0H34V24H0Z"/><path d="M0 24 13 11M34 24 21 11M0 0 17 14 34 0"/></svg>');
+  const env = box.lastElementChild;
+  let running = [], landsAt = 0;
+  const drop = (x) => {
+    running.forEach((a) => a.cancel()); // pressed again mid-flight: start over
+    const B = box.getBoundingClientRect(), T = btn.getBoundingClientRect(), H = hint.getBoundingClientRect();
+    const x0 = Math.min(Math.max(x, T.left + 30), T.right - 30), y0 = T.bottom - T.height * 0.1;
+    const dx = B.left + B.width / 2 - x0, dy = H.top + H.height / 2 - y0;
+    env.style.left = `${x0 - B.left}px`; env.style.top = `${y0 - B.top}px`;
+    const at = (tx, ty, r, sx, sy = sx) => `translate(${tx}px,${ty}px) rotate(${r}deg) scale(${sx},${sy})`;
+    running = [
+      btn.animate([{ transform: 'none' }, { transform: 'scale(.97)', offset: 0.3 }, { transform: 'none' }], { duration: 260, easing: OUT }),
+      env.animate([
+        { opacity: 0, transform: at(0, -8, 0, 0.5), easing: OUT },
+        { opacity: 1, transform: at(0, 2, -8, 1.1), offset: 0.3 },
+        { opacity: 1, transform: at(0, 4, -6, 1), offset: 0.48, easing: GRAVITY },
+        { opacity: 1, transform: at(dx, dy, 5, 0.8) },
+      ], { duration: FALL_MS }),
+      env.animate([{ opacity: 1, transform: at(dx, dy, 0, 0.95, 0.55) }, { opacity: 0, transform: at(dx, dy, 0, 1.3, 0.3) }], { delay: FALL_MS, duration: 160, easing: OUT }),
+    ];
+    landsAt = performance.now() + FALL_MS;
+  };
+  btn.addEventListener('pointerdown', (e) => { if (e.button === 0) drop(e.clientX); });
+  btn.addEventListener('click', (e) => { if (e.detail === 0) { const r = btn.getBoundingClientRect(); drop(r.left + r.width / 2); } }); // keyboard
+  return () => Math.max(0, landsAt - performance.now());
 }
 
 // Marquee speed eases down on hover and back up on leave (playbackRate, so no jump in position)
