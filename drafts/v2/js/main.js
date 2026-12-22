@@ -3,10 +3,10 @@
 let LANG = localStorage.getItem('lang') || (navigator.language.startsWith('pl') ? 'pl' : 'en');
 const t = (v) => (v && typeof v === 'object' ? (v[LANG] ?? v.en ?? '') : (v ?? ''));
 const UI = {
-  en: { enterBack: '← Enter', enter: 'Enter →', code: 'Code on GitHub →', soon: 'in progress · ships with the site', gfxSub: '3D, motion, game marketing and brand identity.', itSub: 'QA, algorithms and web — real code from university projects and beyond.',
-    about: 'About', tools: 'Tools', exp: 'Experience', contact: 'Contact', copy: 'Click to copy', write: 'Click to write', copied: 'Copied to clipboard', email: 'Email', github: 'GitHub', madeHow: 'How this site is made' },
-  pl: { enterBack: '← Wejdź', enter: 'Wejdź →', code: 'Kod na GitHubie →', soon: 'w trakcie · razem ze stroną', gfxSub: '3D, motion, grafika dla gier i identyfikacja marek.', itSub: 'QA, algorytmy i web — prawdziwy kod z projektów na studiach i nie tylko.',
-    about: 'O mnie', tools: 'Narzędzia', exp: 'Doświadczenie', contact: 'Kontakt', copy: 'Kliknij, aby skopiować', write: 'Kliknij, aby napisać', copied: 'Skopiowano do schowka', email: 'E-mail', github: 'GitHub', madeHow: 'Jak powstała ta strona' },
+  en: { enterBack: '← Enter', enter: 'Enter →', code: 'Code on GitHub ↗', gfxSub: '3D, motion, game marketing and brand identity.', itSub: 'My code, running. Press things.', moreCode: 'More code',
+    about: 'About', tools: 'Tools', exp: 'Experience', contact: 'Contact', copy: 'Click to copy', write: 'Click to write', copied: 'Copied to clipboard', music: 'Music', skip: 'Skip to content', sections: 'Sections', email: 'Email', github: 'GitHub', madeHow: 'How this site is made' },
+  pl: { enterBack: '← Wejdź', enter: 'Wejdź →', code: 'Kod na GitHubie ↗', gfxSub: '3D, motion, grafika dla gier i identyfikacja marek.', itSub: 'Mój kod w działaniu. Można klikać.', moreCode: 'Więcej kodu',
+    about: 'O mnie', tools: 'Narzędzia', exp: 'Doświadczenie', contact: 'Kontakt', copy: 'Kliknij, aby skopiować', write: 'Kliknij, aby napisać', copied: 'Skopiowano do schowka', music: 'Muzyka', skip: 'Przejdź do treści', sections: 'Sekcje', email: 'E-mail', github: 'GitHub', madeHow: 'Jak powstała ta strona' },
 };
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,32 +14,31 @@ const canHover = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const narrow = matchMedia('(max-width: 760px) and (orientation: portrait)'); // phone home layout, same query as the CSS
 
 /* ---------- Graphics ---------- */
+// size: [width, height] of the file, so the browser reserves the place before it loads (no layout shift).
+// Local .jpg/.png files have an .avif twin, 2-4 times lighter; the original stays as a fallback for old browsers.
 function media(w) {
-  const src = resolveSrc(w.src);
-  if (w.type === 'video') {
-    return `<video aria-label="${esc(t(w.title))}" src="${src}" ${w.poster ? `poster="${resolveSrc(w.poster)}"` : ''} muted loop playsinline preload="metadata"></video>`;
+  const size = w.size ? ` width="${w.size[0]}" height="${w.size[1]}"` : '';
+  if (w.type === 'video') { // preload none: the poster shows, the file loads when the work comes near (see vio)
+    return `<video aria-label="${esc(t(w.title))}" src="${w.src}"${w.poster ? ` poster="${w.poster}"` : ''}${size} muted loop playsinline preload="none"></video>`;
   }
-  return `<img loading="lazy" src="${src}" alt="${esc(t(w.title))}">`;
+  const avif = w.src.replace(/^(assets\/.*)\.(jpg|png)$/, '$1.avif');
+  return `<img loading="lazy" decoding="async" src="${avif}"${avif !== w.src ? ` onerror="this.onerror=null;this.src='${w.src}'"` : ''}${size} alt="${esc(t(w.title))}">`;
 }
-function work(w, cls = '', tilt = false) {
-  return `<figure class="${cls} reveal">
-    <div class="frame${tilt ? ' tilt' : ''}">${media(w)}${tilt ? '<i class="glare"></i>' : ''}</div>
-    <figcaption class="cap"><div class="row"><span class="title">${esc(t(w.title))}</span><span class="meta">${esc(t(w.meta))}</span></div>
-    ${t(w.text) ? `<div class="text">${esc(t(w.text))}</div>` : ''}</figcaption></figure>`;
-}
+const ratio = (w) => `--r:${(w.size[0] / w.size[1]).toFixed(4)}`; // proportions of the file: CSS sizes the frame from it before the file loads
 const pad2 = (n) => String(n).padStart(2, '0');
-// 3D: text beside the work (sides alternate); desktop folds them into a compact strip (see spreadsScroll). data-accent tints the whole page while it is in view.
+// 3D: text beside the work (sides alternate); desktop folds them into a compact strip (see initSpreads). data-accent: colour of its light (glowPage).
 function spread(w, i, n) {
-  return `<article class="spread${i % 2 ? ' flip' : ''}" data-accent="${esc(w.accent || '')}">
+  return `<article class="spread${i % 2 ? ' flip' : ''}" data-accent="${esc(w.accent || '')}" style="${ratio(w)}">
     <div class="sp-media reveal"><div class="sp-fold"><div class="sp-unfold"><div class="frame tilt">${media(w)}<i class="glare"></i></div></div></div></div>
-    <div class="sp-text reveal"><div class="num">${pad2(i + 1)} / ${pad2(n)}</div><h4 class="serif">${esc(t(w.title))}</h4>
+    <div class="sp-text reveal"><div class="num">${pad2(i + 1)} / ${pad2(n)}</div><h3 class="serif">${esc(t(w.title))}</h3>
       <div class="meta">${esc(t(w.meta))}</div>${t(w.text) ? `<p>${esc(t(w.text))}</p>` : ''}</div></article>`;
 }
 // Branding: magazine spreads — big work on one side, huge serif name on the other.
+// A portrait work (tall) gets the same width as the wide ones: it is higher than the screen and scrolls past its name.
 function editorial(w, i) {
-  return `<article class="ed${i % 2 ? ' flip' : ''}">
+  return `<article class="ed${i % 2 ? ' flip' : ''}${w.size[0] / w.size[1] < 0.85 ? ' tall' : ''}" style="${ratio(w)}">
     <div class="ed-media reveal"><div class="frame tilt">${media(w)}<i class="glare"></i></div></div>
-    <div class="ed-text reveal"><div class="num">${pad2(i + 1)}</div><h4 class="serif">${esc(t(w.title))}</h4>
+    <div class="ed-text reveal"><div class="num">${pad2(i + 1)}</div><h3 class="serif">${esc(t(w.title))}</h3>
       <div class="meta">${esc(t(w.meta))}</div>${t(w.text) ? `<p>${esc(t(w.text))}</p>` : ''}</div></article>`;
 }
 // Games: a deck of cards. The section is pinned; scrolling throws the top banner up and away, revealing the next.
@@ -53,7 +52,7 @@ function deck(s) {
         <div class="title">${esc(t(w.title))}</div><div class="meta">${esc(t(w.meta))}</div><p>${esc(t(w.text))}</p></div>`).join('')}</div>
     </div>
     <div class="deck-stack"><div class="deck-pile">
-      ${s.cloud ? `<img class="deck-cloud" src="${resolveSrc(s.cloud)}" alt="" aria-hidden="true">` : ''}
+      ${s.cloud ? `<img class="deck-cloud" src="${s.cloud}" width="1000" height="583" alt="" aria-hidden="true">` : ''}
       ${s.items.map((w, i) => `<figure class="deck-card" style="z-index:${n - i}">
       <div class="frame">${media(w).replace('loading="lazy"', i < 3 ? 'loading="eager"' : 'loading="lazy"')}</div>
       <figcaption class="cap"><div class="row"><span class="title">${esc(t(w.title))}</span><span class="meta">${esc(t(w.meta))}</span></div>
@@ -63,125 +62,206 @@ function deck(s) {
 function renderGraphics(root) {
   root.innerHTML = GRAPHICS.map((s) => {
     const task = s.task ? `<div class="task"><div class="meta">${esc(t(s.task.meta))}</div><p>${esc(t(s.task.text))}</p></div>` : '';
-    const head = `<div class="section-head reveal"><div class="kicker">${esc(s.kicker)}</div><h3>${esc(s.title)}</h3>${task}</div>`;
+    const head = `<div class="section-head reveal"><div class="kicker">${esc(s.kicker)}</div><h2>${esc(s.title)}</h2>${task}</div>`;
     let body = '';
     if (s.layout === 'deck') body = deck(s);
     else if (s.layout === 'editorial') body = `<div class="eds">${s.items.map(editorial).join('')}</div>`;
     else {
       const all = s.feature ? [s.feature, ...s.items] : s.items;
-      body = `<div class="spreads">${all.map((w, i) => spread(w, i, all.length)).join('')}</div>`;
+      body = `<div class="spreads"><div class="sp-stage"><div class="sp-strip">${all.map((w, i) => spread(w, i, all.length)).join('')}</div></div></div>`;
     }
     return `<section id="${s.id}" class="sec-${s.layout}">${head}${body}</section>`;
   }).join('');
+  steppers.length = 0; // language switch: the old DOM is gone
+  initSpreads(root.querySelector('.spreads'));
   initDeck(root.querySelector('.deck'));
-  initSpreads();
+  steppers.forEach((s) => s.measure());
 }
 
-// Deck: each card gets STEP of scroll. Card i: below 0 it waits in the pile, 0..1 it flies off, past 1 it is gone.
-let dk = null;
+/* ---------- Pinned stages: page scroll steps through works, and every work gets a stop ----------
+   A stage stays on screen while the page scrolls past it. Scroll is turned into a position 0 … n-1 in which each
+   whole number (= one work, fully open) lasts for HOLD of its step, so a work stands still while you look at it.
+   If scrolling ends half-way between two works, the position glides to the nearest one: never stuck in between. */
 const motionOK = () => !reduce && innerWidth > 760 && innerHeight >= 620; // landscape phones / short windows get the plain list
-const DECK_STEP = 0.7; // screens of scroll per card
-function initDeck(el) {
-  dk = el ? { el, cards: [...el.querySelectorAll('.deck-card')], caps: [...el.querySelectorAll('.deck-cap')], cloud: el.querySelector('.deck-cloud'), active: 0, on: false, vh: 0 } : null;
-  deckMeasure();
-}
-function deckMeasure() {
-  if (!dk) return;
-  dk.on = motionOK();
-  dk.el.classList.toggle('pinned', dk.on);
-  if (!dk.on) { dk.el.style.height = ''; dk.cards.forEach((c) => { c.style.transform = ''; c.style.opacity = ''; c.style.visibility = ''; }); if (dk.cloud) dk.cloud.style.opacity = ''; return; }
-  // Stage is 100svh: measure it (stable) rather than innerHeight, which jumps as mobile toolbars collapse
-  dk.vh = dk.el.querySelector('.deck-sticky').offsetHeight || innerHeight;
-  dk.el.style.height = ((dk.cards.length - 1) * DECK_STEP + 1) * dk.vh + 'px';
-  deckScroll();
-}
-function deckScroll() {
-  if (!dk || !dk.on) return;
-  const r = dk.el.getBoundingClientRect();
-  // No early exit off-screen: a fast jump past the section must still park the cards (else a flown card stays mid-air)
-  const P = Math.max(0, Math.min(dk.cards.length - 1, -r.top / (DECK_STEP * dk.vh)));
-  dk.cards.forEach((c, i) => {
-    const l = Math.min(1, P - i); // gone cards stop at the end of their flight
-    let tf, op = 1;
-    if (l <= 0) { const d = Math.min(-l, 3); tf = `translate3d(0,${(-d * 22).toFixed(1)}px,0) scale(${(1 - d * 0.05).toFixed(4)})`; op = d > 2.5 ? 3 - d : 1; }
-    else { const e = l * l; tf = `translate3d(${(e * 6).toFixed(2)}vw,${(-e * 115).toFixed(2)}svh,0) rotate(${(-l * 9).toFixed(2)}deg)`; op = Math.max(0, 1 - Math.max(0, l - 0.7) / 0.3); }
-    const o = op.toFixed(3);
-    if (c.style.opacity !== o || c.style.transform !== tf) { c.style.transform = tf; c.style.opacity = o; c.style.visibility = op ? '' : 'hidden'; }
-  });
-  // Cloud appears and leaves softly with the section
-  if (dk.cloud) { const f = Math.max(0, Math.min(1, (innerHeight - r.top) / (innerHeight * 0.4), r.bottom / (innerHeight * 0.4))); dk.cloud.style.opacity = (f * 0.92).toFixed(3); }
-  const a = Math.min(dk.cards.length - 1, Math.round(P));
-  if (a !== dk.active) { dk.caps[dk.active].classList.remove('on'); dk.caps[a].classList.add('on'); dk.active = a; }
-}
-addEventListener('resize', () => { deckMeasure(); spreadsMeasure(); });
-
-// 3D: compact strip. Every work gets a short slot so the neighbours peek in above and below; the one nearest the
-// middle of the screen opens up. Folding is transform-only (outer box squashed with overflow hidden, inner box
-// stretched back), so it stays on the compositor — clip-path repainted the images every frame and stuttered.
-// e: 0 folded … 1 open. Text reads it as --e.
-let sps = [];
-const FOLD = 0.68; // share of the height hidden when folded
-function initSpreads() {
-  sps = [...document.querySelectorAll('.spreads .spread')].map((el) => ({ el, media: el.querySelector('.sp-media'),
-    fold: el.querySelector('.sp-fold'), unfold: el.querySelector('.sp-unfold'), text: el.querySelector('.sp-text'), e: -1 }));
-  spreadsMeasure();
-}
-function spreadsMeasure() {
-  const on = motionOK();
-  document.querySelectorAll('.spreads').forEach((el) => el.classList.toggle('compact', on));
-  if (!on) sps.forEach((p) => { p.e = -1; p.fold.style.transform = p.unfold.style.transform = p.fold.style.opacity = p.media.style.zIndex = ''; p.fold.classList.remove('open'); p.text.style.removeProperty('--e'); });
-  else spreadsScroll();
-}
-function spreadsScroll() {
-  if (!sps.length || !motionOK()) return;
-  const mid = innerHeight / 2;
-  const rs = sps.map((p) => p.el.getBoundingClientRect()); // read all first, then write (no forced reflow per spread)
-  sps.forEach((p, i) => {
-    const r = rs[i];
-    if (r.bottom < -innerHeight * 0.5 || r.top > innerHeight * 1.5) return;
-    const d = Math.abs(r.top + r.height / 2 - mid) / r.height;
-    const x = Math.max(0, Math.min(1, 1 - d));
-    const e = Math.round(x * x * (3 - 2 * x) * 200) / 200; // smoothstep, quantised: no writes for sub-pixel changes
-    if (e === p.e) return;
-    p.e = e;
-    const open = e > 0.99;
-    // Fully open: no transforms at all, so the work renders and tilts exactly like the Branding ones
-    // (a leftover scale kept a low-res raster and flattened the glass tilt)
-    p.fold.classList.toggle('open', open);
-    if (open) { p.fold.style.transform = p.unfold.style.transform = ''; p.fold.style.opacity = ''; }
-    else {
-      const sx = 0.84 + e * 0.16, fy = 1 - FOLD * (1 - e);
-      p.fold.style.transform = `scale(${sx.toFixed(4)},${(sx * fy).toFixed(4)})`;
-      p.unfold.style.transform = `scaleY(${(1 / fy).toFixed(4)})`;
-      p.fold.style.opacity = (0.4 + e * 0.6).toFixed(3);
+const HOLD = 0.5;       // share of each step where the work does not move
+const SETTLE_MS = 140;  // no scroll for this long = the visitor stopped
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = (x) => x * x * (3 - 2 * x);
+const dwell = (p) => { const i = Math.floor(p), f = p - i; return i + smooth(clamp((f - HOLD / 2) / (1 - HOLD), 0, 1)); };
+const steppers = [];
+// el: tall section; stage: its sticky child; step: screens of scroll per work; paint(pos, visible); toggle(on)
+function stepper({ el, stage, n, step, paint, toggle, onScroll }) {
+  const s = { el, on: false, pos: 0, target: 0 };
+  let vh = 0, raf = 0, last = 0, idle = 0;
+  const raw = (r) => clamp(-r.top / (step * vh), 0, n - 1);
+  const frame = (now) => {
+    const k = 1 - Math.pow(1 - 0.15, Math.min(64, now - (last || now - 16.7)) / 16.7); last = now;
+    s.pos += (s.target - s.pos) * k;
+    if (Math.abs(s.target - s.pos) < 0.0015) s.pos = s.target;
+    paint(s.pos, true);
+    raf = s.pos === s.target ? 0 : requestAnimationFrame(frame);
+    if (!raf) last = 0;
+  };
+  const kick = () => { if (!raf && s.pos !== s.target) raf = requestAnimationFrame(frame); };
+  s.scroll = () => {
+    if (!s.on) return;
+    const r = el.getBoundingClientRect(), visible = r.top < vh && r.bottom > 0;
+    if (onScroll) onScroll(r);
+    clearTimeout(idle);
+    s.at = r.top <= 1 && r.bottom >= vh - 1 ? Math.round(raw(r)) : -1; // the work on the pinned stage
+    if (!visible) { // passed in one jump (End key, menu): park at the nearer end at once
+      if (raf) { cancelAnimationFrame(raf); raf = last = 0; }
+      s.pos = s.target = Math.round(raw(r)); paint(s.pos, false); return;
     }
-    p.media.style.zIndex = e > 0.5 ? 3 : 1;
-    p.text.style.setProperty('--e', e);
+    s.target = dwell(raw(r)); kick();
+    if (s.pos === s.target) paint(s.pos, true); // standing on a work: keeps videos and light in step
+    idle = setTimeout(() => { s.target = Math.round(raw(el.getBoundingClientRect())); kick(); }, SETTLE_MS);
+  };
+  s.measure = () => {
+    const at = s.on ? s.at : -1; // a turned tablet or a resized window stays on the same work
+    s.on = motionOK();
+    toggle(s.on);
+    if (!s.on) {
+      clearTimeout(idle); cancelAnimationFrame(raf); raf = 0; el.style.height = '';
+      if (at >= 0) el.querySelectorAll('.spread, .deck-card')[at].scrollIntoView({ block: 'center', behavior: 'instant' });
+      return;
+    }
+    vh = stage.offsetHeight || innerHeight; // 100svh: stable, unlike innerHeight, which jumps as mobile toolbars collapse
+    el.style.height = ((n - 1) * step + 1) * vh + 'px';
+    if (at >= 0 && s.size !== `${innerWidth} ${vh}`) scrollTo({ top: el.getBoundingClientRect().top + scrollY + at * step * vh, behavior: 'instant' });
+    s.size = `${innerWidth} ${vh}`;
+    s.vh = vh; s.pos = s.target = Math.round(raw(el.getBoundingClientRect()));
+    paint(s.pos, true); s.scroll();
+  };
+  s.go = (i) => scrollTo({ top: el.getBoundingClientRect().top + scrollY + i * step * vh, behavior: 'smooth' });
+  steppers.push(s);
+  return s;
+}
+addEventListener('resize', () => steppers.forEach((s) => s.measure()));
+
+// Games: card i waits in the pile below 0, flies off between 0 and 1, is gone past 1.
+function initDeck(el) {
+  if (!el) return;
+  const cards = [...el.querySelectorAll('.deck-card')], caps = [...el.querySelectorAll('.deck-cap')], cloud = el.querySelector('.deck-cloud');
+  let active = 0;
+  stepper({ el, stage: el.querySelector('.deck-sticky'), n: cards.length, step: 0.8,
+    toggle(on) {
+      el.classList.toggle('pinned', on);
+      if (!on) { cards.forEach((c) => { c.style.transform = c.style.opacity = c.style.visibility = ''; }); if (cloud) cloud.style.opacity = ''; }
+    },
+    paint(pos) {
+      cards.forEach((c, i) => {
+        const l = Math.min(1, pos - i); // gone cards stop at the end of their flight
+        let tf, op = 1;
+        if (l <= 0) { const d = Math.min(-l, 3); tf = `translate3d(0,${(-d * 22).toFixed(1)}px,0) scale(${(1 - d * 0.05).toFixed(4)})`; op = d > 2.5 ? (3 - d) * 2 : 1; }
+        else { const e = l * l; tf = `translate3d(${(e * 6).toFixed(2)}vw,${(-e * 115).toFixed(2)}svh,0) rotate(${(-l * 9).toFixed(2)}deg)`; op = Math.max(0, 1 - Math.max(0, l - 0.7) / 0.3); }
+        const o = op.toFixed(3);
+        if (c.style.opacity !== o || c.style.transform !== tf) { c.style.transform = tf; c.style.opacity = o; c.style.visibility = op ? '' : 'hidden'; }
+      });
+      const a = Math.round(pos);
+      if (a !== active) { caps[active].classList.remove('on'); caps[a].classList.add('on'); active = a; }
+    },
+    // The cloud appears and leaves softly with the section
+    onScroll(r) { if (cloud) cloud.style.opacity = (clamp(Math.min((innerHeight - r.top) / (innerHeight * 0.4), r.bottom / (innerHeight * 0.4)), 0, 1) * 0.92).toFixed(3); },
   });
 }
 
-// Videos play only while on screen: several 1080p loops decoding at once made the whole page stutter.
+// 3D: a strip of works moves through the stage; the one in the middle is open, its neighbours peek in folded.
+// Folding is transform-only (outer box squashed with overflow hidden, inner box stretched back), so it stays on the
+// compositor. e: 0 folded … 1 open. Text reads it as --e.
+const FOLD = 0.68; // share of the height hidden when folded
+const SLOT = 0.48; // distance between works, in screens (CSS: .spreads.compact .spread height)
+function initSpreads(el) {
+  if (!el) return;
+  const strip = el.querySelector('.sp-strip');
+  const sps = [...el.querySelectorAll('.spread')].map((a) => ({ el: a, media: a.querySelector('.sp-media'), fold: a.querySelector('.sp-fold'),
+    unfold: a.querySelector('.sp-unfold'), text: a.querySelector('.sp-text'), pic: a.querySelector('.frame > img, .frame > video'), e: -1, playing: false }));
+  const s = stepper({ el, stage: el.querySelector('.sp-stage'), n: sps.length, step: 0.85,
+    toggle(on) {
+      el.classList.toggle('compact', on);
+      sps.forEach((p) => {
+        p.e = -1; p.playing = false;
+        const video = p.pic.tagName === 'VIDEO';
+        if (on) { if (video) { vio.unobserve(p.pic); p.pic.pause(); } return; }
+        if (video) vio.observe(p.pic);
+        p.fold.style.transform = p.unfold.style.transform = p.fold.style.opacity = p.media.style.zIndex = '';
+        p.fold.classList.remove('open'); p.text.style.removeProperty('--e');
+      });
+      if (!on) strip.style.transform = '';
+    },
+    paint(pos, visible) {
+      strip.style.transform = `translate3d(0,${(-pos * SLOT * s.vh).toFixed(1)}px,0)`;
+      sps.forEach((p, i) => {
+        const d = i - pos, e = Math.round(smooth(clamp(1 - Math.abs(d), 0, 1)) * 500) / 500;
+        // Only the open work plays: several big loops decoding at once made the whole page stutter
+        if (p.pic.tagName === 'VIDEO') {
+          const play = visible && e > 0.3;
+          if (play !== p.playing) { p.playing = play; if (play) { const q = p.pic.play(); if (q) q.catch(() => {}); } else p.pic.pause(); }
+          if (visible && Math.abs(d) < 1.6 && p.pic.preload === 'none') p.pic.preload = 'auto'; // the next one is ready in time
+        }
+        if (Math.abs(d) < 2) p.pic.style.transform = `scale(1.08) translateY(${(d * SLOT * -3.5).toFixed(2)}%)`;
+        if (e === p.e) return;
+        p.e = e;
+        const open = e > 0.99;
+        // Fully open: no transforms at all, so the work renders and tilts exactly like the Branding ones
+        // (a leftover scale kept a low-res raster and flattened the glass tilt)
+        p.fold.classList.toggle('open', open);
+        if (open) p.fold.style.transform = p.unfold.style.transform = p.fold.style.opacity = '';
+        else {
+          const sx = 0.84 + e * 0.16, fy = 1 - FOLD * (1 - e);
+          p.fold.style.transform = `scale(${sx.toFixed(4)},${(sx * fy).toFixed(4)})`;
+          p.unfold.style.transform = `scaleY(${(1 / fy).toFixed(4)})`;
+          p.fold.style.opacity = (0.4 + e * 0.6).toFixed(3);
+        }
+        p.media.style.zIndex = e > 0.5 ? 3 : 1;
+        p.text.style.setProperty('--e', e);
+      });
+      glowPage();
+    } });
+  // A folded neighbour is an obvious thing to click: bring it to the middle
+  sps.forEach((p, i) => p.media.addEventListener('click', () => { if (s.on && p.e < 0.5) s.go(i); }));
+}
+
+// Videos outside the 3D strip (phones, reduced motion): play only while on screen.
 const vio = new IntersectionObserver((es) => es.forEach((e) => {
   const v = e.target;
   if (e.isIntersecting) { const p = v.play(); if (p) p.catch(() => {}); } else v.pause();
 }), { rootMargin: '200px 0px' });
 
-// Page colour follows the 3D work in the middle of the screen (deep tone of its accent); black elsewhere.
-const PAGE_BG = '#050505';
-// The colour lives on a fixed full-screen layer and on the nav only. Animating it on <body> (inherited) restyled
-// the whole page every frame of the 1.2 s fade.
-let tintLayer = null;
-const tintEls = () => {
-  if (!tintLayer) { tintLayer = document.createElement('div'); tintLayer.className = 'page-tint'; tintLayer.setAttribute('aria-hidden', 'true'); document.body.prepend(tintLayer); }
-  return [tintLayer, document.querySelector('.nav')].filter(Boolean);
-};
-let pageBg = PAGE_BG;
-function tintPage() {
-  const spreads = document.querySelectorAll('.spread[data-accent]'); if (!spreads.length) return;
-  const mid = innerHeight / 2;
-  let c = PAGE_BG;
-  for (const a of spreads) { const r = a.getBoundingClientRect(); if (r.top <= mid && r.bottom >= mid) { c = a.dataset.accent || PAGE_BG; break; } }
-  if (c !== pageBg) { pageBg = c; tintEls().forEach((el) => el.style.setProperty('--pagebg', c)); }
+// Light of the 3D works: a soft glow from below, in the colour of the work (accent), as if behind frosted glass.
+// It is tied to the scroll, not to a timer: the next colour rises exactly as the next work opens, at any speed and in
+// both directions. Two lamps are enough: even works light one, odd works the other, and only two neighbours ever meet.
+// A fast pass would flash all the colours in turn like a strobe: the light dims with speed and rises where you stop.
+let lamps = null, calm = 1, glowAt = 0, glowTime = 0, glowRaf = 0;
+function glowPage() {
+  const sps = document.querySelectorAll('.spread'); if (!sps.length) return;
+  if (!lamps) {
+    const layer = document.createElement('div'); layer.className = 'glow'; layer.setAttribute('aria-hidden', 'true');
+    layer.innerHTML = '<i></i><i></i>'; document.body.prepend(layer);
+    lamps = [...layer.children].map((el) => ({ el, c: '', o: 0 }));
+  }
+  const strip = steppers.find((s) => s.on && s.el.classList.contains('spreads')), h = innerHeight;
+  let level; // of every work: 0 dark … 1 full light
+  if (strip) {
+    const r = strip.el.getBoundingClientRect(), inside = smooth(clamp(Math.min((h - r.top) / h, r.bottom / h), 0, 1)); // comes and goes with the section
+    level = [...sps].map((_, k) => inside * smooth(clamp(1 - Math.abs(k - strip.pos), 0, 1)));
+  } else level = [...sps].map((a) => { const r = a.getBoundingClientRect(); return smooth(clamp(1 - Math.abs(r.top + r.height / 2 - h / 2) / r.height, 0, 1)); });
+  // Speed: by the scroll itself, once a frame (glowPage runs several times in one; strip.pos leaps between the stops)
+  const now = performance.now();
+  if (now - glowTime >= 5) { // a 120 Hz frame is 8 ms
+    const dt = clamp(now - glowTime, 8, 1000), at = scrollY / (strip ? (strip.el.offsetHeight - h) / (sps.length - 1) : sps[0].offsetHeight);
+    const speed = Math.abs(at - glowAt) / dt * 1000; // works per second; up to 3 is ordinary scrolling
+    const want = 1 - 0.85 * smooth(clamp((speed - 3) / 4, 0, 1));
+    calm += (want - calm) * (1 - Math.pow(want < calm ? 0.75 : 0.93, dt / 16.7)); if (calm > 0.995) calm = 1;
+    glowAt = at; glowTime = now;
+  }
+  if (calm < 1 && !glowRaf) glowRaf = requestAnimationFrame(() => { glowRaf = 0; glowPage(); });
+  lamps.forEach((l, side) => {
+    let best = side; for (let k = side; k < level.length; k += 2) if (level[k] > level[best]) best = k;
+    const c = sps[best].dataset.accent, o = c ? Math.round(level[best] * calm * 500) / 500 : 0;
+    if (o && c !== l.c) { l.c = c; l.el.style.setProperty('--c', c); }
+    if (o !== l.o) { l.o = o; l.el.style.opacity = o; }
+  });
 }
 
 /* ---------- IT: tiny syntax highlighter (comments, strings, numbers, keywords) ---------- */
@@ -205,36 +285,6 @@ function highlight(code, lang) {
     return `<span class="l" style="--i:${i}">${out + esc(line.slice(last))}</span>`;
   }).join('');
 }
-const RAW = 'https://raw.githubusercontent.com/wndrboii/portfolio/HEAD/';
-const fileCache = new Map();
-const getFile = (path) => { if (!fileCache.has(path)) fileCache.set(path, fetch(RAW + path).then((r) => (r.ok ? r.text() : Promise.reject(r.status)))); return fileCache.get(path); };
-function dedent(lines) {
-  const pad = Math.min(...lines.filter((l) => l.trim()).map((l) => l.match(/^\s*/)[0].length));
-  return lines.map((l) => l.slice(pad)).join('\n').replace(/\t/g, '    ');
-}
-// Replaces the inline fallback snippet with lines from..to of the real file (if it loads)
-async function loadCode(i, pre) {
-  const p = IT[i], r = p.src; if (!r) return;
-  try {
-    const lines = (await getFile(r.path)).replace(/\r/g, '').split('\n').slice(r.from - 1, r.to);
-    pre.style.counterReset = `ln ${r.from - 1}`;
-    pre.firstElementChild.innerHTML = highlight(dedent(lines), p.lang);
-    pre.closest('.code').querySelector('.range').textContent = `L${r.from}–${r.to}`;
-  } catch { /* keep the inline snippet */ }
-}
-function renderIT(root) {
-  root.innerHTML = `<div class="projects">${IT.map((p) => `
-    <article class="proj reveal">
-      <div class="about">
-        <div class="tag">${esc(p.tag)}</div><h4>${esc(t(p.title))}</h4><p>${esc(t(p.text))}</p>
-        ${p.link ? `<a class="link" href="${repoLink(p.link)}" target="_blank" rel="noopener">${UI[LANG].code}</a>` : ''}
-        ${p.soon ? `<span class="soon">${UI[LANG].soon}</span>` : ''}
-      </div>
-      <div class="code"><div class="head"><span>${esc(p.file)}</span><span><span class="range"></span> ${esc(p.lang)}</span></div><pre><code>${highlight(p.code, p.lang)}</code></pre></div>
-    </article>`).join('')}</div>`;
-  root.querySelectorAll('.code pre').forEach((pre, i) => loadCode(i, pre));
-}
-
 /* ---------- Glass tilt: smooth (frame-rate independent lerp), follows the cursor ---------- */
 // el: element that receives the CSS vars; zone: element whose pointer events drive it.
 function glassTilt(el, zone, { max = 7, lift = 0, skip = () => false } = {}) {
@@ -326,7 +376,7 @@ function renderProfile(root) {
     <div class="exp-grid">
       <div class="reveal"><div class="kicker-sm">${UI[LANG].exp}</div><h2 class="serif">${emLast(UI[LANG].exp)}</h2></div>
       <div class="drum${reduce ? ' static' : ''}"><ol>${P.timeline.map((e) => `
-        <li><span class="yr">${esc(t(e.year))}</span><div><h4>${esc(e.title)}</h4><div class="role">${esc(t(e.role))}</div><div class="txt">${esc(t(e.text))}</div></div></li>`).join('')}
+        <li><span class="yr">${esc(t(e.year))}</span><div><h3>${esc(e.title)}</h3><div class="role">${esc(t(e.role))}</div><div class="txt">${esc(t(e.text))}</div></div></li>`).join('')}
       </ol></div>
     </div>
   </section>
@@ -357,7 +407,7 @@ function renderContact(root, serif = true) {
     <div class="kicker-sm reveal">${UI[LANG].contact}</div>
     <button class="email${serif ? ' serif' : ''} reveal" type="button" aria-describedby="copy-hint" aria-label="${esc(P.email)}">${serif ? esc(P.email).replace(/\d+/g, '<span class="num">$&</span>') : esc(P.email)}</button>
     <div class="hint" id="copy-hint" aria-live="polite">${canCopy() ? UI[LANG].copy : UI[LANG].write}</div>
-    <a class="gh" href="${esc(P.github)}" target="_blank" rel="noopener">${UI[LANG].github} →</a></section>`;
+    <a class="gh" href="${esc(P.github)}" target="_blank" rel="noopener">${UI[LANG].github} ↗</a></section>`;
   const btn = root.querySelector('.email'), hint = root.querySelector('.hint');
   const envelope = initEnvelope(btn, hint);
   // Mouse: sound and envelope start on press. Touch: on release, otherwise the finger hides the envelope
@@ -467,7 +517,7 @@ function drumPaint(silent) {
   });
   const act = Math.round(d.pos);
   if (act !== d.active) {
-    if (d.active !== -1 && !silent) Sound.tick();
+    if (d.active !== -1 && !silent && performance.now() - lastScroll < 400) Sound.tick(); // not on resize or reload
     d.active = act;
     d.items.forEach((li, i) => li.classList.toggle('on', i === act));
   }
@@ -487,11 +537,28 @@ function drumScroll() {
   if (drum.target !== drum.pos && !drum.raf) drum.raf = requestAnimationFrame(drumStep);
 }
 
+/* ---------- Graphics: jump links in the header and a quiet rail at the edge (wide screens) ---------- */
+let railIO = null;
+function renderJumps(list) { // list: [id, name] of every section
+  document.querySelector('.jumps').innerHTML = list.map(([id, name]) => `<a href="#${id}">${esc(name)}</a>`).join('');
+  const rail = document.querySelector('.rail');
+  rail.innerHTML = list.map(([id, name]) => `<a href="#${id}"><span>${esc(name)}</span></a>`).join('');
+  document.querySelectorAll('.jumps, .rail').forEach((n) => n.setAttribute('aria-label', UI[LANG].sections));
+  if (railIO) railIO.disconnect();
+  railIO = new IntersectionObserver((es) => es.forEach((e) => { // the section that crosses the middle of the screen
+    const a = rail.querySelector(`a[href="#${e.target.id}"]`);
+    if (e.isIntersecting) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    rail.classList.toggle('on', !!rail.querySelector('[aria-current]'));
+  }), { rootMargin: '-50% 0px -50% 0px' });
+  list.forEach(([id]) => railIO.observe(document.getElementById(id)));
+}
+
 /* ---------- Render + scroll animations ---------- */
 const io = new IntersectionObserver((es) => es.forEach((e) => {
   if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
 }), { threshold: 0.12 });
 let frames = [];
+const findFrames = () => { frames = [...document.querySelectorAll('.frame > img, .frame > video')].filter((m) => !m.closest('.deck-card, .ed, .spreads.compact')); };
 
 /* ---------- Colophon in the footer: the site itself is part of the portfolio (Brief #65) ---------- */
 const SOURCE = 'https://github.com/wndrboii/portfolio-site';
@@ -534,9 +601,10 @@ document.querySelectorAll('.col-toggle').forEach((btn) => {
 function render(first) {
   document.documentElement.lang = LANG;
   const gp = document.getElementById('gfx-profile'); if (gp) renderProfile(gp);
-  const g = document.getElementById('graphics-feed'); if (g) renderGraphics(g);
+  vio.disconnect(); // language switch rebuilds the DOM: drop the old videos
+  const g = document.getElementById('graphics-feed'); if (g) { renderGraphics(g); renderJumps([...GRAPHICS.map((s) => [s.id, s.short || s.title]), ['gfx-contact', UI[LANG].contact]]); }
   const gc = document.getElementById('gfx-contact'); if (gc) renderContact(gc);
-  const it = document.getElementById('it-feed'); if (it) renderIT(it);
+  const it = document.getElementById('it-feed'); if (it) { renderLab(it); renderJumps([...IT.filter((p) => p.demo).map((p) => [p.id, t(p.short)]), ['more', UI[LANG].moreCode], ['it-contact', UI[LANG].contact]]); }
   const ic = document.getElementById('it-contact'); if (ic) renderContact(ic, false);
   const cl = document.getElementById('colophon-list'); if (cl) renderColophon(cl);
   if (first) document.querySelectorAll('.code-bg').forEach((bg) => { bg.textContent = IT.map((p) => p.code).join('\n\n'); });
@@ -545,9 +613,7 @@ function render(first) {
   // Reveal on scroll; on language switch show everything at once (no re-animation)
   document.querySelectorAll('.reveal').forEach((el) => (first ? io.observe(el) : el.classList.add('in')));
   // Same parallax for every work (3D and Branding alike); deck cards fly on their own
-  frames = [...document.querySelectorAll('.frame > img, .frame > video')].filter((m) => !m.closest('.deck-card'));
-  vio.disconnect(); // language switch rebuilt the DOM: drop the old videos
-  document.querySelectorAll('.frame > video').forEach((v) => vio.observe(v));
+  findFrames();
   if (canHover && !reduce) {
     document.querySelectorAll('.frame.tilt').forEach((f) => glassTilt(f, f, { max: f.closest('.feature') ? 3 : 8, lift: 18 }));
     // On the narrow layout the halves form one plate, so they breathe together instead
@@ -561,13 +627,12 @@ function render(first) {
 const ghost = document.querySelector('.ghost-eye');
 let lastGhost = '';
 function tick() {
-  tintPage(); // colour follows the work even with reduced motion (the change is then instant)
+  glowPage(); // also with reduced motion: light only, nothing moves
   if (reduce) return;
   const h = innerHeight;
   if (ghost) { const g = Math.max(0, 1 - scrollY / (h * 0.8)).toFixed(3); if (g !== lastGhost) { lastGhost = g; ghost.style.setProperty('--ghost', g); } }
   drumScroll();
-  deckScroll();
-  spreadsScroll();
+  steppers.forEach((s) => s.scroll());
   const fr = frames.map((m) => m.parentElement.getBoundingClientRect());
   frames.forEach((m, i) => {
     const r = fr[i];
@@ -576,8 +641,9 @@ function tick() {
     m.style.transform = `scale(1.08) translateY(${(p * -3.5).toFixed(2)}%)`;
   });
 }
-let ticking = false;
-if (!reduce) addEventListener('resize', () => { if (drum) { drumPaint(true); drumScroll(); } }); // repaint for the new radius, keep easing (mobile URL bar fires resize)
+let ticking = false, lastScroll = -1e4;
+['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, () => { lastScroll = performance.now(); }, { passive: true }));
+if (!reduce) addEventListener('resize', () => { findFrames(); if (drum) { drumPaint(true); drumScroll(); } }); // repaint for the new radius, keep easing (mobile URL bar fires resize)
 addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; tick(); }); } }, { passive: true });
 
 // Sounds start on press (pointerdown), not on 'click', which fires only on release and felt late.
@@ -606,7 +672,7 @@ function soundLink(a, name) {
     if (leaving) return;
     leaving = true;
     const wait = Math.min(400, Sound.remaining(name) * 1000 + 20);
-    Sound.stop(Math.max(0.06, wait / 1000)); // home: background fades out together with the click
+    Sound.musicOff(Math.max(0.12, wait / 1000)); // home: music fades out together with the click
     setTimeout(() => { location.href = a.href; }, wait);
   });
 }
@@ -615,23 +681,29 @@ addEventListener('pageshow', (e) => { if (e.persisted) leaving = false; }); // b
 // Graphics and IT each have their own click, on the home halves and in the top bar alike.
 const linkSound = (a) => (a.getAttribute('href') === 'it.html' ? 'it' : 'gfx');
 
-document.querySelectorAll('.split .side').forEach((a) => {
-  // If this press is the visitor's first gesture, the background loop would start right now and be
-  // cut a moment later (a short blip of it). Cancel it while it has not been heard yet.
-  a.addEventListener('pointerdown', () => Sound.cancelPending());
-  soundLink(a, linkSound(a));
-});
+document.querySelectorAll('.split .side').forEach((a) => soundLink(a, linkSound(a)));
 
 document.querySelectorAll('.nav .links a').forEach((a) => soundLink(a, linkSound(a)));
 
-// Home only: background loop until the visitor leaves. It starts with the first gesture
-// (browser rule); a gesture anywhere except the two halves re-arms it if it was cancelled.
-if (document.querySelector('.split')) {
-  const arm = (e) => { if (!leaving && !(e.target.closest && e.target.closest('.split .side'))) Sound.loop('fon'); };
-  Sound.loop('fon');
-  addEventListener('pointerdown', arm, true);
-  addEventListener('keydown', arm, true);
-  addEventListener('pageshow', (e) => { if (e.persisted) Sound.loop('fon'); });
-  addEventListener('pagehide', () => Sound.stop(0));
+// Music, home only: the visitor turns it on with the button, and the choice is remembered. Browsers allow sound only
+// after a gesture, so a remembered "on" starts with the first press — except a press that leaves the page (a blip).
+const musicBtn = document.querySelector('.music');
+if (musicBtn) {
+  const wanted = () => localStorage.getItem('music') === 'on';
+  const inHalf = (e) => !!(e.target.closest && e.target.closest('.split .side'));
+  // The button tells what is heard, not what is remembered: a remembered "on" is silent until the browser lets sound start
+  const show = () => musicBtn.setAttribute('aria-pressed', String(Sound.musicWanted));
+  const resume = () => { if (wanted() && !leaving) { Sound.musicOn(); show(); } };
+  musicBtn.addEventListener('click', () => {
+    const on = !Sound.musicWanted;
+    localStorage.setItem('music', on ? 'on' : 'off');
+    on ? Sound.musicOn(1.2) : Sound.musicOff(); show();
+  });
+  addEventListener('musicchange', () => musicBtn.classList.toggle('playing', Sound.music));
+  if (Sound.state === 'running') resume();
+  ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, (e) => { if (!inHalf(e) && !e.target.closest?.('.music')) resume(); }));
+  addEventListener('pageshow', (e) => { if (e.persisted) resume(); });
+  addEventListener('pagehide', () => Sound.musicOff(0.05));
+  show();
 }
 render(true);

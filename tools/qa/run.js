@@ -1,0 +1,241 @@
+// Deterministic QA run: every page at four widths, inside same-origin iframes. One call, one compact JSON.
+//   /__qa/run.html            all pages      /__qa/run.html?pages=it.html&widths=375   a part
+//   in a tool: navigate there, then  await window.qa   -> { verdict, fail: [...], warn: [...], info: {...} }
+// fail = breaks a rule of the Brief or WCAG 2.2 AA. warn = needs a human look. Rules are listed in tools/qa/README.md.
+const q = new URLSearchParams(location.search);
+const PAGES = (q.get('pages') || 'index.html,graphics.html,it.html').split(',');
+const SIZES = { 320: 640, 375: 812, 768: 1024, 1440: 900 };
+const WIDTHS = (q.get('widths') || '320,375,768,1440').split(',').map(Number);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const fail = [], warn = [], info = {};
+// The same finding at several widths, or on several elements of one kind (key), is one line
+const add = (list, rule, page, w, what, key = what) => {
+  const old = list.find((f) => f.rule === rule && f.page === page && f.key === key);
+  if (old) { old.n++; if (!old.at.includes(w)) old.at.push(w); } else list.push({ rule, page, at: [w], what, key, n: 1 });
+};
+async function open(page, w, h = SIZES[w] || 900) {
+  document.querySelectorAll('iframe').forEach((f) => f.remove());
+  const f = document.createElement('iframe'); f.width = w; f.height = h; f.src = `/${page}${page.includes('?') ? '&' : '?'}__qa`;
+  document.body.append(f); await new Promise((r) => { f.onload = r; }); await wait(700);
+  return f.contentWindow;
+}
+const name = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/)[0] : ''} "${(e.getAttribute('aria-label') || e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 28)}"`;
+const visible = (W, e) => { if (e.closest('[inert],[aria-hidden=true]')) return false; const r = e.getBoundingClientRect(), s = W.getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && !e.classList.contains('skip'); };
+const go = async (W, y) => { W.scrollTo({ top: y, behavior: 'instant' }); await wait(30); };
+
+const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const rgba = (s) => { const m = s.match(/[\d.]+/g).map(Number); return m.length < 4 ? [...m.slice(0, 3), 1] : m; };
+const over = (a, b) => a.slice(0, 3).map((v, i) => v * a[3] + b[i] * (1 - a[3]));
+
+async function checkPage(page, w) {
+  const W = await open(page, w), d = W.document, Q = W.__Q, h = W.innerHeight;
+  const F = (rule, what, key) => add(fail, rule, page, w, what, key), A = (rule, what, key) => add(warn, rule, page, w, what, key);
+  // Scroll through once: lazy media, reveals, late errors
+  for (let y = 0; y < d.documentElement.scrollHeight; y += h * 0.8) { await go(W, y); await wait(40); }
+  await wait(500);
+  Q.errors.forEach((e) => F('no-errors', e));
+  const res = W.performance.getEntriesByType('resource');
+  res.filter((r) => r.responseStatus >= 400).forEach((r) => F('no-404', r.name));
+  res.filter((r) => new URL(r.name).host !== location.host).forEach((r) => F('own-files', r.name));
+  const cls = Q.shifts.reduce((s, [v]) => s + v, 0);
+  if (cls > 0.1) F('layout-shift', `CLS ${cls.toFixed(3)}: ${Q.shifts.sort((a, b) => b[0] - a[0])[0][1]}`); else if (cls > 0.02) A('layout-shift', `CLS ${cls.toFixed(3)}: ${Q.shifts.sort((a, b) => b[0] - a[0])[0][1]}`);
+  if (d.documentElement.scrollWidth > d.documentElement.clientWidth) F('no-side-scroll', `${d.documentElement.scrollWidth} > ${d.documentElement.clientWidth}`);
+  await go(W, 0);
+  // html clips its overflow, so too-wide content does not scroll: it is silently cut. Decoration (aria-hidden) may be.
+  for (const e of d.body.querySelectorAll('*')) {
+    const r = e.getBoundingClientRect(); if (r.right <= w + 1 && r.left >= -1 || !visible(W, e)) continue;
+    let p = e.parentElement; while (p !== d.body && W.getComputedStyle(p).overflowX === 'visible') p = p.parentElement;
+    if (p === d.body) F('cut-off', `${name(e)} ${Math.round(r.left)}..${Math.round(r.right)} of ${w}`, `${e.tagName}${e.className}`);
+  }
+
+  // "Loaded" is not "visible": an AVIF of odd size made by sips decodes in Chrome to full transparency, without an error
+  for (const e of d.querySelectorAll('img')) {
+    if (!e.complete) continue; if (!e.naturalWidth) { F('blank-image', `${e.src.split('/').pop()} did not decode`); continue; }
+    const c = d.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 32; x.drawImage(e, 0, 0, 32, 32);
+    if (!x.getImageData(0, 0, 32, 32).data.some((v, i) => i % 4 === 3 && v)) F('blank-image', e.currentSrc.split('/').pop());
+  }
+  d.querySelectorAll('.ed .frame > img, .deck-card .frame > img').forEach((e) => { const a = e.getBoundingClientRect().width, b = e.parentElement.getBoundingClientRect().width; if (a > b * 1.01) F('work-cropped', `${e.src.split('/').pop()} zoomed ${(a / b).toFixed(2)}`); });
+
+  // Structure
+  const ids = [...d.querySelectorAll('[id]')].map((e) => e.id); ids.filter((x, i) => ids.indexOf(x) !== i).forEach((x) => F('unique-ids', x));
+  const hs = [...d.querySelectorAll('h1,h2,h3,h4,h5')].map((e) => +e.tagName[1]);
+  if (hs.filter((x) => x === 1).length !== 1) F('headings', `${hs.filter((x) => x === 1).length} h1`);
+  hs.forEach((x, i) => { if (i && x - hs[i - 1] > 1) F('headings', `h${hs[i - 1]} then h${x}`); });
+  d.querySelectorAll('img:not([alt])').forEach((e) => F('img-alt', e.src));
+  if (!d.querySelector('a[href="index.html"]')) F('way-home', 'no link to the home page');
+  if (page !== 'index.html' && !d.querySelector('.nav [aria-current=page]')) F('where-am-i', 'current page not marked in nav');
+  for (const a of d.querySelectorAll('a[href]')) {
+    const u = new URL(a.href);
+    if (u.host === location.host && u.hash && u.pathname === W.location.pathname && !d.getElementById(decodeURIComponent(u.hash.slice(1)))) F('dead-anchor', name(a));
+    else if (u.host === location.host && !u.hash) { info.links ??= {}; info.links[u.pathname] ??= (await fetch(u.pathname)).status; if (info.links[u.pathname] >= 400) F('dead-link', `${name(a)} -> ${u.pathname}`); }
+    if (a.target === '_blank' && !/noopener|noreferrer/.test(a.rel)) F('noopener', name(a));
+  }
+
+  // Controls: a name, a big enough zone, nothing lying on top
+  const ctl = [...d.querySelectorAll('a[href]:not(.side),button,[role=button],input')].filter((e) => visible(W, e)); // .side: the home halves overlap on purpose
+  // before the size filter: a link without text has no size at all
+  d.querySelectorAll('a[href],button').forEach((e) => { if (!e.closest('[inert],[aria-hidden=true]') && !(e.getAttribute('aria-label') || e.textContent || e.querySelector('img')?.alt || '').trim()) F('control-name', `${name(e)} ${e.getAttribute('href') || ''}`); });
+  for (const e of ctl) {
+    const r0 = e.getBoundingClientRect();
+    if (r0.top < 0 || r0.bottom > h) await go(W, W.scrollY + r0.top - h / 2);
+    const r = e.getBoundingClientRect(), z = W.getComputedStyle(e, '::after');
+    const zone = Math.max(r.height, z.content !== 'none' && z.position === 'absolute' ? parseFloat(z.height) || 0 : 0);
+    if (w <= 768 && zone < 24) F('tap-24', `${name(e)} ${Math.round(zone)}px`); else if (w <= 768 && zone < 43.5) A('tap-44', `${name(e)} ${Math.round(zone)}px`, `${e.tagName}${e.getAttribute('class')}${Math.round(zone)}`);
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (cy > 60 || e.closest('.nav')) { const hit = d.elementFromPoint(cx, cy); if (hit && !e.contains(hit) && !hit.contains(e)) F('covered', `${name(e)} under ${name(hit)}`); }
+  }
+  await go(W, 0);
+  const still = d.createElement('style'); still.textContent = '*,*::before,*::after{transition:none!important}'; d.head.append(still); // colours in their final state
+  d.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')); // a busy computer can scroll past one before it wakes up
+  await wait(50);
+
+  // Text: contrast (only where the background is a plain colour), sizes in use, text cut by its box
+  const sizes = {};
+  const walk = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const e = walk.currentNode.parentElement; if (!walk.currentNode.data.trim() || !visible(W, e) || e.closest('script,style,.code-bg,.sr-only')) continue;
+    const s = W.getComputedStyle(e), px = parseFloat(s.fontSize); sizes[px] = (sizes[px] || 0) + 1;
+    if (px < 10) F('text-10px', name(e));
+    if (e.closest('.nav.clear, .lens, .intro, .deck-cap:not(.on), .drum, .spreads, .rail') || s.mixBlendMode !== 'normal') continue; // blended or faded on purpose
+    let bg = null, alpha = 1, plain = true;
+    for (let p = e; p; p = p.parentElement) { const c = W.getComputedStyle(p); if (p.classList.contains('reveal')) { /* fades in */ } else alpha *= +c.opacity; if (!bg) { if (c.backgroundImage !== 'none') plain = false; const b = rgba(c.backgroundColor); if (b[3] > 0.9) bg = b; } }
+    if (!plain) continue; bg ??= [255, 255, 255, 1];
+    const fg = rgba(s.color), L1 = lum(over([...fg.slice(0, 3), fg[3] * alpha], bg)), L2 = lum(bg), c = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+    if (c < (px >= 24 || (px >= 18.6 && +s.fontWeight >= 700) ? 3 : 4.5)) F('contrast', `${name(e)} ${c.toFixed(2)}:1`, `${e.tagName}${e.className}${c.toFixed(1)}`);
+  }
+  info[page] ??= { kb: 0 };
+  info[page].kb = Math.max(info[page].kb, Math.round(res.reduce((s, r) => s + (r.encodedBodySize || 0), 0) / 1024));
+  info[page].cls = Math.max(info[page].cls || 0, +cls.toFixed(3));
+  if (w === 1440 || w === 375) info[page][`font${w}`] = Object.keys(sizes).map(Number).sort((a, b) => a - b).map((x) => +x.toFixed(1)).join(' ');
+  const nav = d.querySelector('.nav').getBoundingClientRect(); (info.navHeight ??= {})[`${page}@${w}`] = nav.height;
+  const ch = [...d.querySelectorAll('.nav a, .nav button')].filter((e) => visible(W, e)).map((e) => { const { left, right } = e.getBoundingClientRect(); return { left, right, lang: !!e.closest('.lang') }; }).sort((a, b) => a.left - b.left);
+  ch.forEach((r, i) => { if (i && r.left - ch[i - 1].right < 6 && !(r.lang && ch[i - 1].lang)) F('nav-gap', `${Math.round(r.left - ch[i - 1].right)}px between items ${i} and ${i + 1}`); });
+}
+
+// Language: switch works, is remembered in <html lang>, and nothing stays in the other language
+async function checkLanguage(page) {
+  const keep = localStorage.getItem('lang'); const W = await open(page, 1440), d = W.document, [pl, en] = d.querySelectorAll('.lang button');
+  const texts = () => { const s = new Set(), t = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT); while (t.nextNode()) { const x = t.currentNode.data.trim(); if ((x.match(/(^|\s)\p{Ll}{3,}/gu) || []).length > 2 && !t.currentNode.parentElement.closest('script,style,pre,.code-bg')) s.add(x); } return s; };
+  en.click(); await wait(80); const a = texts(); if (d.documentElement.lang !== 'en') add(fail, 'language', page, 1440, 'lang not en');
+  pl.click(); await wait(80); if (d.documentElement.lang !== 'pl' || pl.getAttribute('aria-pressed') !== 'true') add(fail, 'language', page, 1440, 'PL not applied');
+  texts().forEach((x) => { if (a.has(x)) add(warn, 'untranslated', page, 1440, x.slice(0, 60)); });
+  if (d.documentElement.scrollWidth > d.documentElement.clientWidth) add(fail, 'no-side-scroll', page, 1440, 'in PL');
+  en.click(); if (keep) localStorage.setItem('lang', keep); else localStorage.removeItem('lang');
+}
+
+// Sound: starts with the press, one short sound at a time, silence once input stops, music only from its button
+async function checkSound() {
+  const page = 'index.html', bad = (x) => add(fail, 'sound', page, 1440, x), keep = localStorage.getItem('music');
+  localStorage.removeItem('music');
+  const W = await open(page, 1440), Q = W.__Q, press = (e) => e.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+  await wait(500); W.document.body.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, button: 0 })); await wait(300);
+  if (Q.audio.length) bad('something played without a control being pressed');
+  if (W.eval('Sound.state') !== 'running') { add(warn, 'sound', page, 1440, `audio is ${W.eval('Sound.state')} here (no real gesture): click once on this page, reload, run again`); return; }
+  const btn = W.document.querySelectorAll('.lang button'); let t0 = W.performance.now(); press(btn[0]);
+  if (!Q.audio.length || Q.audio[0].at - t0 > 20) bad('short sound does not start with the press');
+  for (let i = 0; i < 14; i++) { press(btn[i % 2]); await wait(40); }
+  const last = W.performance.now(); await wait(700);
+  const ui = Q.audio.filter((v) => !v.loop);
+  ui.forEach((v, i) => { if (i && ui[i - 1].end - v.at > 30) bad('two short sounds overlap'); });
+  if (ui.some((v) => v.at > last)) bad('a sound started after the last press');
+  W.document.querySelector('.music').click(); await wait(1500);
+  if (Q.audio.filter((v) => v.loop).length !== 1) bad('music button does not start exactly one loop');
+  W.document.querySelector('.music').click(); await wait(100);
+  if (Q.audio.some((v) => v.loop && v.end === Infinity)) bad('music does not stop');
+  localStorage.setItem('music', 'on'); W.document.querySelector('.music').click(); await wait(300); // remembered "on", but silent: the browser has not let it start
+  if (!W.eval('Sound.musicWanted') || W.document.querySelector('.music').getAttribute('aria-pressed') !== 'true') bad('a press on the silent music button does not start the music');
+  if (keep) localStorage.setItem('music', keep); else localStorage.removeItem('music');
+}
+
+// Pinned stages on Graphics: a stop on every work, and never a rest between two of them
+async function checkStops() {
+  const page = 'graphics.html', W = await open(page, 1440), d = W.document, bad = (x) => add(fail, 'stops', page, 1440, x);
+  const el = d.querySelector('.spreads'), n = d.querySelectorAll('.spread').length, step = (el.offsetHeight - W.innerHeight) / (n - 1);
+  const top = el.getBoundingClientRect().top + W.scrollY, open_ = () => [...d.querySelectorAll('.spread')].findIndex((s) => s.querySelector('.sp-fold').classList.contains('open'));
+  const settle = async (ok) => { await wait(400); for (let i = 0; i < 26 && !ok(); i++) await wait(100); }; // a loaded computer animates slower: up to 3 s
+  const pinned = !W.matchMedia('(prefers-reduced-motion: reduce)').matches; // reduced motion: a plain list, nothing stops, only the light is checked
+  if (pinned) for (let i = 0; i < n; i++) { await go(W, top + i * step); await settle(() => open_() === i); const a = open_(); await go(W, top + (i + (i < n - 1 ? 0.2 : -0.2)) * step); await wait(60); if (a !== i) bad(`work ${i + 1}: ${a + 1} is open`); else if (open_() !== i) bad(`work ${i + 1} does not hold`); }
+  await go(W, top + 1.5 * step); if (pinned) await settle(() => open_() >= 0); if (pinned && open_() < 0) bad('rests between two works');
+  // Light: the colour of the open work and nothing else at a stop; never brighter than one lamp on the way, slow, fast or back
+  const glow = () => [...d.querySelectorAll('.glow i')].map((l) => [+l.style.opacity, l.style.getPropertyValue('--c')]).filter(([o]) => o);
+  const accent = (i) => d.querySelectorAll('.spread')[i].dataset.accent, lit = (i) => { const g = glow(); return accent(i) ? g.length === 1 && g[0][0] === 1 && g[0][1] === accent(i) : !g.length; };
+  const sweep = async (a, b, ms) => {
+    let prev = null, jump = 0, sum = 0, low = 1; const t0 = performance.now();
+    for (let p = 0; p < 1;) { p = Math.min(1, (performance.now() - t0) / ms); W.scrollTo({ top: top + (a + (b - a) * p) * step, behavior: 'instant' }); await new Promise((r) => W.requestAnimationFrame(r)); const g = Object.fromEntries(glow().map(([o, c]) => [c, o])); const all = Object.values(g).reduce((x, y) => x + y, 0); sum = Math.max(sum, all); if (p > 0.1) low = Math.min(low, all); if (prev) for (const c in { ...prev, ...g }) jump = Math.max(jump, (g[c] || 0) - (prev[c] || 0)); prev = g; }
+    await settle(() => lit(b)); if (!lit(b)) bad(`light is wrong after ${a + 1} to ${b + 1} in ${ms} ms: ${JSON.stringify(glow())}`);
+    if (sum > 1.01) bad(`two lights add up to ${sum.toFixed(2)} (${a + 1} to ${b + 1}, ${ms} ms)`);
+    if (pinned && ms / Math.abs(b - a) > 600 && low < 0.93) bad(`light flickers down to ${low.toFixed(2)} on an ordinary scroll (${a + 1} to ${b + 1}, ${ms} ms)`);
+    return +jump.toFixed(2);
+  };
+  await go(W, top); await settle(() => lit(0));
+  info.glowJump = { slow: await sweep(0, 2, 3000), usual: await sweep(2, 6, 2700), usualBack: await sweep(6, 2, 2700), fast: await sweep(2, n - 1, 500), back: await sweep(n - 1, 0, 700) }; // biggest rise of a lamp between two frames: a flash. A fall is fine: the work itself has left
+  if (info.glowJump.slow > 0.35) bad(`light jumps by ${info.glowJump.slow} in one frame on a slow scroll`);
+  if (Math.max(info.glowJump.fast, info.glowJump.back) > 0.45) bad(`light flashes on a fast scroll: ${JSON.stringify(info.glowJump)}`);
+  await go(W, top + n * step + W.innerHeight); await wait(200); if (glow().length) bad('light stays on after the section');
+  if (!pinned) return;
+  const f = document.querySelector('iframe'), k = n - 3; // turn the tablet: the same work stays
+  for (const [w, h] of [[1024, 768], [768, 1024], [1440, 900]]) {
+    if (w === 1024) { f.width = w; f.height = h; await wait(400); await go(W, el.getBoundingClientRect().top + W.scrollY + k * (el.offsetHeight - h) / (n - 1)); await settle(() => open_() === k); } else { f.width = w; f.height = h; await settle(() => open_() === k); }
+    if (open_() !== k) bad(`after a resize to ${w}x${h} work ${open_() + 1} is open instead of ${k + 1}`);
+  }
+  const playing = [...d.querySelectorAll('video')].filter((v) => !v.paused).length; if (playing > 1) bad(`${playing} videos play at once`);
+}
+
+// Lab on IT: the demos do what their text says, whatever is pressed
+async function checkLab() {
+  const page = 'it.html', W = await open(page, 1440), d = W.document, bad = (x) => add(fail, 'lab', page, 1440, x), $ = (s) => d.querySelector(s);
+  const press = (e) => e.dispatchEvent(new W.MouseEvent('click', { bubbles: true })), see = async (id) => { $(id).scrollIntoView({ block: 'center', behavior: 'instant' }); await wait(150); };
+  const till = async (f, ms) => { for (let i = 0; i < ms / 50 && !f(); i++) await wait(50); return f(); };
+  await see('#qa .lab-stage');
+  if (!await till(() => d.querySelectorAll('.checks .ok, .checks .bad').length === d.querySelectorAll('.checks li').length, 8000)) bad('self-checks do not finish');
+  d.querySelectorAll('.checks .bad').forEach((e) => bad(`self-check is red: ${e.textContent}`));
+  press(d.querySelectorAll('.checks button')[1]); if (!$('#qa .code').textContent.includes('noErrors')) bad('pressing a check does not show its code');
+
+  await see('#sorting .lab-stage'); press($('#sorting button')); await wait(300); press($('#sorting button')); // restarted halfway
+  const bars = () => [...d.querySelectorAll('.bars i')].map((e) => [+e.style.transform.match(/-?[\d.]+/)[0], +e.style.getPropertyValue('--h')]).sort((a, b) => a[0] - b[0]).map((b) => b[1]);
+  const sorted = () => { const b = bars(); return b.length > 5 && b.every((v, i) => !i || v > b[i - 1]) && !$('.bars i[class]:not([class=""])'); };
+  if (!await till(sorted, 24000)) bad('bars are not sorted at the end');
+
+  await see('#tree .lab-stage'); await wait(900);
+  for (const g of [...d.querySelectorAll('.tree .node')].slice(0, 7)) {
+    press(g); const top = d.querySelectorAll('.tree .node.root'); if (top.length !== 1 || top[0] !== g) bad(`"${g.textContent}" does not move to the root`);
+  }
+  await wait(900); const xs = [...d.querySelectorAll('.tree .node')].map((g) => [+g.getAttribute('transform').match(/[\d.]+/)[0], g.textContent]).sort((a, b) => a[0] - b[0]).map((n) => n[1]);
+  if (xs.some((w, i) => i && w < xs[i - 1])) bad('tree is out of order after the rotations');
+
+  await see('#paths .lab-stage'); await wait(300);
+  const roads = [...d.querySelectorAll('.graph .w')].map((g) => [...g.dataset.w.split('-').map(Number), +g.textContent]), nodes = [...d.querySelectorAll('.graph .node')], n = nodes.length;
+  for (let a = 0; a < n; a++) {
+    const best = Array(n).fill(Infinity); best[a] = 0; for (let k = 0; k < n; k++) roads.forEach(([x, y, w]) => { best[y] = Math.min(best[y], best[x] + w); best[x] = Math.min(best[x], best[y] + w); }); // Bellman-Ford: another method than the one shown
+    for (let b = 0; b < n; b++) if (a !== b) {
+      press(nodes[a]); press(nodes[b]); const [way, sum] = $('#paths output').textContent.split(' = '), p = way.split(' → ').map(Number);
+      const len = p.slice(1).reduce((s, v, i) => s + (roads.find(([x, y]) => (x === v && y === p[i]) || (y === v && x === p[i])) || [0, 0, NaN])[2], 0);
+      if (p[0] !== a || p[p.length - 1] !== b || len !== best[b] || parseInt(sum, 10) !== len) bad(`path ${a} to ${b}: ${way} = ${parseInt(sum, 10)}, shortest is ${best[b]}`);
+    }
+  }
+  const row = $('.row button'); press(row); const lang = d.querySelectorAll('.lang button'), other = d.documentElement.lang === 'pl' ? 1 : 0;
+  press(lang[other]); if ($('.row button').getAttribute('aria-expanded') !== 'true' || $('.fold').inert) bad('an open row closes when the language changes');
+  press(lang[1 - other]);
+}
+
+window.qa = (async () => {
+  const music = localStorage.getItem('music'); localStorage.removeItem('music'); // a remembered "on" would add 1.3 MB to every home page
+  const t0 = performance.now();
+  if (q.get('part') !== 'behaviour') for (const p of PAGES) for (const w of WIDTHS) { document.getElementById('head').textContent = `Running… ${p} ${w}`; try { await checkPage(p, w); } catch (e) { add(fail, 'runner', p, w, e.message); } }
+  if (q.get('part') === 'behaviour' || !q.has('widths')) {
+    for (const p of PAGES) await checkLanguage(p);
+    if (PAGES.includes('index.html')) await checkSound();
+    if (PAGES.includes('graphics.html')) await checkStops();
+    if (PAGES.includes('it.html')) await checkLab();
+  }
+  if (music) localStorage.setItem('music', music);
+  const hN = new Set(Object.values(info.navHeight || {})); if (hN.size > 1) add(warn, 'nav-height', 'all', 0, JSON.stringify(info.navHeight)); else info.navHeight = [...hN][0];
+  if (info.glowJump) (info['graphics.html'] ??= {}).glowJump = info.glowJump;
+  delete info.links; document.querySelectorAll('iframe').forEach((f) => f.remove());
+  const out = { verdict: fail.length ? `FAIL ${fail.length}` : 'PASS', seconds: Math.round((performance.now() - t0) / 1000), fail, warn, info };
+  document.getElementById('head').textContent = `${out.verdict}, ${warn.length} to look at, ${out.seconds} s`;
+  document.getElementById('rows').innerHTML = [...fail.map((f) => ['f', f]), ...warn.map((f) => ['w', f])].map(([c, f]) => `<tr class="${c}"><td>${f.rule}</td><td>${f.page}</td><td>${f.at.join(' ')}</td><td>${f.what.replace(/</g, '&lt;')}</td></tr>`).join('') || '<tr class="k"><td>No findings</td></tr>';
+  document.getElementById('json').textContent = JSON.stringify(out, null, 1);
+  if (q.has('post')) await fetch(`/__qa/result?${q.get('post')}`, { method: 'POST', body: JSON.stringify(out) });
+  return out;
+})();

@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Bahdan Sakalouski — junior graphic designer (3D, motion, brand) and QA / IT. Poznań, Poland.">
 <meta name="theme-color" content="#050505">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon-32.png?v=2" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bahdan Sakalouski">
 <meta property="og:title" content="Graphics — Bahdan Sakalouski">
@@ -23,23 +24,26 @@
 </head>
 <body class="theme-dark page-gfx">
 <div class="grid-bg" aria-hidden="true"></div>
+<a class="skip" href="#main" data-ui="skip">Skip to content</a>
 <nav class="nav">
   <a class="name" href="index.html">Bahdan Sakalouski</a>
   <div class="links"><a href="graphics.html" aria-current="page">Graphics</a><a href="it.html">IT</a></div>
   <div class="lang"><button aria-pressed="false">PL</button><button aria-pressed="true">EN</button></div>
 </nav>
-<div class="page-fade">
+<nav class="rail"></nav>
+<main class="page-fade" id="main">
   <header class="page-head gfx-head">
     <div class="ghost-eye" aria-hidden="true"></div>
-    <h1>Graphics</h1><p data-ui="gfxSub"></p>
+    <h1>Graphics</h1><p data-ui="gfxSub">3D, motion, game marketing and brand identity.</p>
+    <nav class="jumps"></nav>
   </header>
   <div id="gfx-profile"></div>
   <div id="graphics-feed"></div>
   <div id="gfx-contact"></div>
-  <footer>© 2026 Bahdan Sakalouski · <a href="it.html">IT →</a><span class="col-sep" aria-hidden="true"> · </span><button class="col-toggle" type="button" aria-expanded="false" aria-controls="colophon"><span data-ui="madeHow"></span> <span class="chev" aria-hidden="true">↓</span></button>
+</main>
+  <footer>© 2026 Bahdan Sakalouski · <a href="it.html">IT →</a><span class="col-sep" aria-hidden="true"> · </span><button class="col-toggle" type="button" aria-expanded="false" aria-controls="colophon"><span data-ui="madeHow">How this site is made</span> <span class="chev" aria-hidden="true">↓</span></button>
     <div class="col-shell" id="colophon"><div><dl class="col-list" id="colophon-list"></dl></div></div>
   </footer>
-</div>
 <script src="js/content.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/sound.js"></script>

@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Bahdan Sakalouski — junior graphic designer (3D, motion, brand) and QA / IT. Poznań, Poland.">
 <meta name="theme-color" content="#050505">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon-32.png?v=2" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bahdan Sakalouski">
 <meta property="og:title" content="Bahdan Sakalouski — Portfolio">
@@ -18,22 +19,25 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <title>Bahdan Sakalouski — Portfolio</title>
+<link rel="preload" href="assets/home/eye.avif" as="image" type="image/avif">
 <link rel="preload" href="fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="home">
 <nav class="nav clear">
   <a class="name" href="index.html">Bahdan Sakalouski</a>
-  <div class="lang"><button aria-pressed="false">PL</button><button aria-pressed="true">EN</button></div>
+  <div class="tools-right"><button class="music" type="button" aria-pressed="false"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span data-ui="music">Music</span></button>
+  <div class="lang"><button aria-pressed="false">PL</button><button aria-pressed="true">EN</button></div></div>
 </nav>
 <!-- Split: panels move only with transform (no flex/width animation) -> no relayout per frame -->
 <main class="split">
+  <h1 class="sr-only">Bahdan Sakalouski — Portfolio</h1>
   <a class="side gfx" href="graphics.html">
     <div class="stage">
       <div class="bg" aria-hidden="true"></div>
       <div class="lens" data-tilt="home">
         <div class="plate"><i class="glare"></i><i class="rim"></i></div>
-        <div class="label"><div class="kicker">3D · Motion · Brand</div><h2>Graphics</h2><span class="go" data-ui="enterBack"></span></div>
+        <div class="label"><div class="kicker">3D · Motion · Brand</div><h2>Graphics</h2><span class="go" data-ui="enterBack">← Enter</span></div>
       </div>
     </div>
   </a>
@@ -42,7 +46,7 @@
       <div class="code-bg" aria-hidden="true"></div>
       <div class="lens" data-tilt="home">
         <div class="plate"><i class="glare"></i><i class="rim"></i></div>
-        <div class="label"><div class="kicker">QA · C++ · Python · Web</div><h2>IT</h2><span class="go" data-ui="enter"></span></div>
+        <div class="label"><div class="kicker">QA · C++ · Python · Web</div><h2>IT</h2><span class="go" data-ui="enter">Enter →</span></div>
       </div>
     </div>
   </a>
