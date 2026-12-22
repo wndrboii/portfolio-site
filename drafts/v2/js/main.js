@@ -350,11 +350,12 @@ async function copyText(text) {
   if (back && back.focus) back.focus({ preventScroll: true });
   if (!ok) throw new Error('copy failed');
 }
-function renderContact(root) {
+// serif: Graphics sets the address in Instrument Serif; IT keeps its own sans (colours: .theme-light in CSS)
+function renderContact(root, serif = true) {
   const P = window.PROFILE; if (!P) return;
   root.innerHTML = `<section class="contact" aria-label="${UI[LANG].contact}">
     <div class="kicker-sm reveal">${UI[LANG].contact}</div>
-    <button class="email serif reveal" type="button" aria-describedby="copy-hint" aria-label="${esc(P.email)}">${esc(P.email).replace(/\d+/g, '<span class="num">$&</span>')}</button>
+    <button class="email${serif ? ' serif' : ''} reveal" type="button" aria-describedby="copy-hint" aria-label="${esc(P.email)}">${serif ? esc(P.email).replace(/\d+/g, '<span class="num">$&</span>') : esc(P.email)}</button>
     <div class="hint" id="copy-hint" aria-live="polite">${canCopy() ? UI[LANG].copy : UI[LANG].write}</div>
     <a class="gh" href="${esc(P.github)}" target="_blank" rel="noopener">${UI[LANG].github} →</a></section>`;
   const btn = root.querySelector('.email'), hint = root.querySelector('.hint');
@@ -536,6 +537,7 @@ function render(first) {
   const g = document.getElementById('graphics-feed'); if (g) renderGraphics(g);
   const gc = document.getElementById('gfx-contact'); if (gc) renderContact(gc);
   const it = document.getElementById('it-feed'); if (it) renderIT(it);
+  const ic = document.getElementById('it-contact'); if (ic) renderContact(ic, false);
   const cl = document.getElementById('colophon-list'); if (cl) renderColophon(cl);
   if (first) document.querySelectorAll('.code-bg').forEach((bg) => { bg.textContent = IT.map((p) => p.code).join('\n\n'); });
   document.querySelectorAll('[data-ui]').forEach((el) => { el.textContent = UI[LANG][el.dataset.ui]; });
