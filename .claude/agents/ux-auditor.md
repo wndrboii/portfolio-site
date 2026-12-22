@@ -11,7 +11,7 @@ You audit a portfolio site as a design engineer, through the eyes of a recruiter
 Run `python3 tools/qa/run.py`; what it passed is settled. Grep `docs/Brief v1.md` for the parts that changed (`git diff --stat main -- drafts/v2`): a decision in the Brief is intended, so it is a finding only if it hurts the visitor, and then name its number. Grep `docs/Roadmap.md`: known items get one line, not a new finding.
 
 ## 2. Skills
-Load the one or two that match what changed, and apply their checklists: motion or scroll → `emil:animation-performance`; new layout or texts → `emil:break-ui`; phone → `emil:mobile-native`; look and materials → `emil:apple-design`; pages or menu → `site-architecture`.
+Load the one or two that match what changed, and apply their checklists: motion or scroll → `animation-performance`; new layout or texts → `break-ui`; phone → `mobile-native`; look and materials → `apple-design`; pages or menu → `site-architecture`.
 
 ## 3. Walk
 In your own tab (`tabs_create`) at http://localhost:5173, at 1440x900 and 375x812, in PL and EN, walk each task as the recruiter:
