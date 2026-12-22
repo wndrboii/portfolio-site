@@ -3,9 +3,9 @@
 let LANG = localStorage.getItem('lang') || (navigator.language.startsWith('pl') ? 'pl' : 'en');
 const t = (v) => (v && typeof v === 'object' ? (v[LANG] ?? v.en ?? '') : (v ?? ''));
 const UI = {
-  en: { enter: 'Enter →', code: 'Code on GitHub →', soon: 'in progress · ships with the site', gfxSub: '3D, motion, game marketing and brand identity.', itSub: 'QA, algorithms and web — real code from university projects and beyond.',
+  en: { enterBack: '← Enter', enter: 'Enter →', code: 'Code on GitHub →', soon: 'in progress · ships with the site', gfxSub: '3D, motion, game marketing and brand identity.', itSub: 'QA, algorithms and web — real code from university projects and beyond.',
     about: 'About', tools: 'Tools', exp: 'Experience', contact: 'Contact', copy: 'Click to copy', write: 'Click to write', copied: 'Copied to clipboard', email: 'Email', github: 'GitHub', madeHow: 'How this site is made' },
-  pl: { enter: 'Wejdź →', code: 'Kod na GitHubie →', soon: 'w trakcie · razem ze stroną', gfxSub: '3D, motion, grafika dla gier i identyfikacja marek.', itSub: 'QA, algorytmy i web — prawdziwy kod z projektów na studiach i nie tylko.',
+  pl: { enterBack: '← Wejdź', enter: 'Wejdź →', code: 'Kod na GitHubie →', soon: 'w trakcie · razem ze stroną', gfxSub: '3D, motion, grafika dla gier i identyfikacja marek.', itSub: 'QA, algorytmy i web — prawdziwy kod z projektów na studiach i nie tylko.',
     about: 'O mnie', tools: 'Narzędzia', exp: 'Doświadczenie', contact: 'Kontakt', copy: 'Kliknij, aby skopiować', write: 'Kliknij, aby napisać', copied: 'Skopiowano do schowka', email: 'E-mail', github: 'GitHub', madeHow: 'Jak powstała ta strona' },
 };
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
