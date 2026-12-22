@@ -17,7 +17,7 @@
 @font-face{font-family:"Instrument Serif";font-style:italic;font-weight:400;font-display:swap;src:url(../fonts/instrument-serif-italic-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;overflow-x:hidden;overflow-x:clip} /* clip: wide decorative layers must not widen the mobile viewport */
-body{font-family:var(--font);color:var(--ink);background:var(--canvas);font-size:17px;line-height:1.47;letter-spacing:-.374px;-webkit-font-smoothing:antialiased;overflow-x:clip} /* clip, not hidden: hidden would make body a scroll container and break position:sticky */
+body{font-family:var(--font);color:var(--ink);background:var(--canvas);font-size:17px;line-height:1.47;letter-spacing:-.374px;-webkit-font-smoothing:antialiased;overflow:clip} /* clip, not hidden: hidden would make body a scroll container and break position:sticky */
 body.theme-dark{background:#050505;color:#fff}
 body.theme-light{background:var(--parchment)}
 img,video{display:block;max-width:100%}
@@ -122,7 +122,7 @@ button,.nav a,.jumps a,.rail a{-webkit-user-select:none;user-select:none;-webkit
    is painted on the plate itself (an earlier fake used a magnified copy of the background, which read
    as a picture stuck on the glass). */
 .lens{position:absolute;inset:0;margin:auto;width:clamp(240px,26vw,380px);height:calc(clamp(240px,26vw,380px) * 1.22);
-  --rx:0deg;--ry:0deg;--z:0px;--gx:0%;--go:0;--mx:50%;--my:50%}
+  --rx:0deg;--ry:0deg;--z:0px;--go:0;--mx:50%;--my:50%}
 .plate,.lens .label{transform:perspective(900px) translateZ(var(--z)) rotateX(var(--rx)) rotateY(var(--ry))}
 .plate{position:absolute;inset:0;overflow:hidden;
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
@@ -133,15 +133,20 @@ button,.nav a,.jumps a,.rail a{-webkit-user-select:none;user-select:none;-webkit
 .it .plate{border-color:rgba(255,255,255,.9);
   box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 rgba(0,0,0,.04),0 40px 80px -30px rgba(0,0,0,.18)}
 /* Light: a soft, wide reflection that sits where the cursor is (no stripe), plus the rim light
-   that runs along the edge nearest the cursor. --mx/--my/--go come from glassTilt() in JS. */
-.glare{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:var(--go);
-  background:radial-gradient(70% 60% at var(--mx) var(--my),rgba(255,255,255,.09),rgba(255,255,255,0) 70%)}
-.it .glare{background:radial-gradient(70% 60% at var(--mx) var(--my),rgba(255,255,255,.7),rgba(255,255,255,0) 70%)}
-.rim,.tilt::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;padding:1px;opacity:var(--go);
-  background:radial-gradient(180px circle at var(--mx) var(--my),#fff,rgba(150,190,255,.55) 35%,rgba(255,90,200,.25) 55%,transparent 75%);
+   that runs along the edge nearest the cursor. --mx/--my/--go come from glassTilt() in JS.
+   Each light is painted once (i::before) and then only moved: a gradient that follows the cursor by its own
+   coordinates is painted anew on every frame, and Safari was too slow for that, the glass shook. */
+.glare,.rim{position:absolute;inset:0;overflow:hidden;pointer-events:none;opacity:var(--go);will-change:opacity}
+.glare{z-index:1}
+.rim{z-index:2;padding:1px;
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.it .rim{background:radial-gradient(180px circle at var(--mx) var(--my),rgba(0,102,204,.7),rgba(122,92,255,.3) 45%,transparent 75%)}
+.glare i,.rim i{position:absolute;inset:0;will-change:transform;transform:translate3d(calc(var(--mx) - 50%),calc(var(--my) - 50%),0)}
+.glare i::before,.rim i::before{content:"";position:absolute}
+.glare i::before{inset:8% 1%;background:radial-gradient(closest-side,var(--glare,rgba(255,255,255,.09)),rgba(255,255,255,0))}
+.it .glare{--glare:rgba(255,255,255,.7)}
+.rim i::before{left:50%;top:50%;width:272px;height:272px;margin:-136px;background:radial-gradient(180px circle,#fff,rgba(150,190,255,.55) 35%,rgba(255,90,200,.25) 55%,transparent 75%)}
+.it .rim i::before{background:radial-gradient(180px circle,rgba(0,102,204,.7),rgba(122,92,255,.3) 45%,transparent 75%)}
 /* Phone-only single glass across the divider (see the phone block) */
 .glass{display:none}
 .lens .label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
@@ -173,9 +178,17 @@ main.page-fade{min-height:100vh;min-height:100lvh}
 .wrap{padding:0 var(--s-lg) var(--s-section);max-width:1280px;margin:0 auto}
 
 .frame{position:relative;overflow:hidden;background:rgba(127,127,127,.08)}
-.frame img,.frame video{width:100%;height:auto;transform:scale(1.08)} /* no will-change on all: dozens of big layers ate GPU memory */
-.sp-media .frame img,.sp-media .frame video{will-change:transform} /* the ones with parallax */
-.ed-media .frame img,.deck-card .frame img{transform:none} /* layouts and banners are shown whole: the parallax zoom cut their text at the edges */
+.frame img,.frame video{width:100%;height:auto} /* layouts and banners are shown whole */
+/* Touch: 3D works have parallax, so they are 8% larger than the frame */
+.sp-media .frame{aspect-ratio:var(--r)}
+.sp-media .frame img,.sp-media .frame video{position:absolute;left:-4%;top:-4%;width:108%;max-width:none;height:108%;will-change:transform}
+/* A tilting work is not clipped: it fits its frame exactly (docs/Safari tremor.md) */
+.spreads.compact .frame img,.spreads.compact .frame video{left:0;top:0;width:100%;height:100%;transform:none;will-change:auto}
+.spreads.compact .frame,.ed-media .frame{overflow:visible}
+@media (hover:hover) and (pointer:fine){
+  .sp-media .frame{overflow:visible}
+  .sp-media .frame img,.sp-media .frame video{left:0;top:0;width:100%;height:100%;will-change:auto}
+}
 .cap{padding-top:var(--s-sm);font-size:14px;letter-spacing:-.224px}
 .cap .row{display:flex;justify-content:space-between;gap:var(--s-md)}
 .cap .title{font-weight:600}
@@ -184,10 +197,12 @@ main.page-fade{min-height:100vh;min-height:100lvh}
 .cap .text{color:var(--muted);margin-top:4px;max-width:60ch}
 
 /* Glass tilt on mosaic works: the frame turns toward the cursor, a light streak crosses it */
-.tilt{--rx:0deg;--ry:0deg;--z:0px;--gx:-60%;--go:0;--mx:50%;--my:50%;
-  transform:perspective(1100px) translateZ(var(--z)) rotateX(var(--rx)) rotateY(var(--ry));
-  box-shadow:0 30px 60px -30px rgba(0,0,0,calc(var(--go) * .8))}
-.tilt::after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid rgba(255,255,255,calc(.06 + var(--go) * .18))}
+.tilt{--rx:0deg;--ry:0deg;--z:0px;--go:0;--mx:50%;--my:50%;
+  transform:perspective(1100px) translateZ(var(--z)) rotateX(var(--rx)) rotateY(var(--ry));will-change:transform}
+.tilt::after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid rgba(255,255,255,.06)}
+/* Shadow and bright edge while tilted (added by JS with the lights). A layer of their own, painted once and faded by opacity:
+   as a shadow of the frame itself they made Safari paint the whole picture again on every frame. */
+.shade{position:absolute;inset:0;z-index:1;pointer-events:none;border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 60px -30px rgba(0,0,0,.8);opacity:var(--go);will-change:opacity}
 
 
 /* ---------- Graphics works ----------
@@ -213,7 +228,8 @@ body.page-gfx{background:#050505}
    the file loads. width:auto on the image cancelled its width/height attributes and the page jumped. */
 .sp-media{--h:84svh}
 .ed-media{--h:80svh}
-.sp-media .frame{width:min(100%,calc(var(--h) * var(--r)));margin:0 auto;background:none}
+.sp-media .frame{background:none}
+.sp-unfold{width:min(100%,calc(var(--h) * var(--r)));margin:0 auto} /* exactly as large as the work: it is the mouse zone of the tilt */
 .ed-media .frame{width:100%;background:none}
 .sp-text .num,.ed-text .num{font:12px var(--mono);letter-spacing:.06em;color:rgba(255,255,255,.55)}
 .sp-text h3{font-size:clamp(40px,4.6vw,76px);line-height:1;margin:var(--s-md) 0 var(--s-sm)}
@@ -275,7 +291,9 @@ body.page-gfx{background:#050505}
 
 /* 3D compact (desktop): a pinned stage; the strip of works moves through it and stops on each (js: stepper).
    Short slots, so neighbours peek in; the work in the middle opens. --e from JS: 0 folded … 1 open */
-.spreads.compact .sp-stage{position:sticky;top:0;height:100svh;overflow-y:clip;overflow-x:visible}
+/* As wide as the screen and clipped on both sides. Never clip one side only (overflow-y:clip with overflow-x:visible): Safari makes
+   the open side 33 million px wide, positions in it round to whole pixels, and the works shook sideways (docs/Safari tremor.md). */
+.spreads.compact .sp-stage{position:sticky;top:0;height:100svh;overflow:clip;margin-inline:calc(50% - 50vw);padding-inline:calc(50vw - 50%)}
 .spreads.compact .sp-strip{padding-top:calc(26svh + 26px);will-change:transform} /* 26px: half the nav, centre of the free area */
 .spreads.compact .sp-media{cursor:default}
 .spreads.compact .sp-media:has(.sp-fold:not(.open)){cursor:pointer}
@@ -289,7 +307,7 @@ body.page-gfx{background:#050505}
 .spreads.compact .sp-unfold{transform:scaleY(3.125);will-change:transform}
 .spreads.compact .sp-media{--h:70svh}
 .spreads.compact .sp-fold{width:min(100%,calc(var(--h) * var(--r)))}
-.spreads.compact .sp-media .frame{width:100%}
+.spreads.compact .sp-unfold{width:100%}
 .spreads.compact .sp-text .num,.spreads.compact .sp-text h3{opacity:calc(.35 + var(--e,1) * .65)} /* on children: .sp-text itself is a .reveal */
 .spreads.compact .sp-text h3{font-size:clamp(34px,3.8vw,64px)}
 .spreads.compact .sp-text .meta,.spreads.compact .sp-text p{opacity:var(--e,1);transform:translateY(calc((1 - var(--e,1)) * 10px))}
@@ -339,11 +357,12 @@ body.page-gfx{background:#050505}
 .facts dd a{border-bottom:1px solid rgba(255,255,255,.3);transition:border-color .2s}
 @media (hover:hover) and (pointer:fine){.facts dd a:hover{border-color:#fff}}
 
-/* Marquee: track holds the list twice and slides by -50% forever; JS eases the speed on hover */
+/* Marquee: track holds the list twice and slides by -50% forever (Safari on a Mac: by script, see runMarquees) */
 .marquee{overflow:hidden;white-space:nowrap;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 .marquee .track{display:inline-flex;will-change:transform;animation:marquee var(--dur,48s) linear infinite}
 .marquee.rev .track{animation-direction:reverse}
+html.by-script .marquee .track{animation:none}
 @keyframes marquee{to{transform:translateX(-50%)}}
 .tools{padding:var(--s-section) 0}
 .tools .kicker-sm{text-align:center;margin-bottom:var(--s-xl)}
@@ -608,7 +627,7 @@ footer{padding:var(--s-xxl) var(--s-lg) calc(var(--s-xxl) + env(safe-area-inset-
   .glass .plate{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-color:rgba(255,255,255,.3);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1px 0 rgba(255,255,255,.08),0 40px 80px -30px rgba(0,0,0,.45)}
   .glass .plate::after{background:rgba(255,255,255,.06)}
-  .glass .glare{background:radial-gradient(70% 60% at var(--mx) var(--my),rgba(255,255,255,.22),rgba(255,255,255,0) 70%)}
+  .glass .glare{--glare:rgba(255,255,255,.22)}
   /* Labels: one size per line on both sides, kicker box two lines tall, so the two blocks line up */
   .label h2,.gfx .label h2{font-size:min(34px,9.5vw);line-height:44px}
   .gfx .label h2{font-size:min(40px,11vw)}
@@ -627,4 +646,5 @@ footer{padding:var(--s-xxl) var(--s-lg) calc(var(--s-xxl) + env(safe-area-inset-
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .reveal{opacity:1;transform:none}
   .frame img,.frame video{transform:none!important}
+  .sp-media .frame img,.sp-media .frame video{left:0;top:0;width:100%;height:100%}
 }

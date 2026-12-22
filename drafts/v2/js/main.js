@@ -29,7 +29,7 @@ const pad2 = (n) => String(n).padStart(2, '0');
 // 3D: text beside the work (sides alternate); desktop folds them into a compact strip (see initSpreads). data-accent: colour of its light (glowPage).
 function spread(w, i, n) {
   return `<article class="spread${i % 2 ? ' flip' : ''}" data-accent="${esc(w.accent || '')}" style="${ratio(w)}">
-    <div class="sp-media reveal"><div class="sp-fold"><div class="sp-unfold"><div class="frame tilt">${media(w)}<i class="glare"></i></div></div></div></div>
+    <div class="sp-media reveal"><div class="sp-fold"><div class="sp-unfold"><div class="frame tilt">${media(w)}</div></div></div></div>
     <div class="sp-text reveal"><div class="num">${pad2(i + 1)} / ${pad2(n)}</div><h3 class="serif">${esc(t(w.title))}</h3>
       <div class="meta">${esc(t(w.meta))}</div>${t(w.text) ? `<p>${esc(t(w.text))}</p>` : ''}</div></article>`;
 }
@@ -37,7 +37,7 @@ function spread(w, i, n) {
 // A portrait work (tall) gets the same width as the wide ones: it is higher than the screen and scrolls past its name.
 function editorial(w, i) {
   return `<article class="ed${i % 2 ? ' flip' : ''}${w.size[0] / w.size[1] < 0.85 ? ' tall' : ''}" style="${ratio(w)}">
-    <div class="ed-media reveal"><div class="frame tilt">${media(w)}<i class="glare"></i></div></div>
+    <div class="ed-media reveal"><div class="frame tilt">${media(w)}</div></div>
     <div class="ed-text reveal"><div class="num">${pad2(i + 1)}</div><h3 class="serif">${esc(t(w.title))}</h3>
       <div class="meta">${esc(t(w.meta))}</div>${t(w.text) ? `<p>${esc(t(w.text))}</p>` : ''}</div></article>`;
 }
@@ -180,7 +180,7 @@ function initSpreads(el) {
     toggle(on) {
       el.classList.toggle('compact', on);
       sps.forEach((p) => {
-        p.e = -1; p.playing = false;
+        p.e = -1; p.playing = false; p.pic.style.transform = '';
         const video = p.pic.tagName === 'VIDEO';
         if (on) { if (video) { vio.unobserve(p.pic); p.pic.pause(); } return; }
         if (video) vio.observe(p.pic);
@@ -199,7 +199,6 @@ function initSpreads(el) {
           if (play !== p.playing) { p.playing = play; if (play) { const q = p.pic.play(); if (q) q.catch(() => {}); } else p.pic.pause(); }
           if (visible && Math.abs(d) < 1.6 && p.pic.preload === 'none') p.pic.preload = 'auto'; // the next one is ready in time
         }
-        if (Math.abs(d) < 2) p.pic.style.transform = `scale(1.08) translateY(${(d * SLOT * -3.5).toFixed(2)}%)`;
         if (e === p.e) return;
         p.e = e;
         const open = e > 0.99;
@@ -285,41 +284,53 @@ function highlight(code, lang) {
     return `<span class="l" style="--i:${i}">${out + esc(line.slice(last))}</span>`;
   }).join('');
 }
+const LIGHT = '<i></i>'; // the painted spot inside .glare / .rim, moved by CSS
 /* ---------- Glass tilt: smooth (frame-rate independent lerp), follows the cursor ---------- */
-// el: element that receives the CSS vars; zone: element whose pointer events drive it.
+// el: element that receives the CSS vars; zone: element whose pointer events drive it. The zone must stand still: when a
+// work listened to the mouse itself, its edge turned away from under the cursor, it went back, met the cursor again, and
+// so on up to 50 times a second: the tremor.
+// A work gets its light on the first move and gives it back at rest: dozens of idle layers would eat GPU memory.
 function glassTilt(el, zone, { max = 7, lift = 0, skip = () => false } = {}) {
-  const cur = { rx: 0, ry: 0, z: 0, gx: -60, go: 0, mx: 50, my: 50 }, tgt = { ...cur };
+  const work = el.classList.contains('tilt');
+  let lights = [...el.querySelectorAll('.glare, .rim')]; lights.forEach((l) => { l.innerHTML = LIGHT; });
+  const cur = { rx: 0, ry: 0, z: 0, go: 0, mx: 50, my: 50 }, tgt = { ...cur };
   let raf = 0, last = 0;
+  const near = { rx: 0.02, ry: 0.02, z: 0.05, go: 0.004, mx: 0.1, my: 0.1 }; // too small to see: arrive and stop
   const step = (now) => {
     const k = 1 - Math.pow(1 - 0.12, Math.min(64, now - (last || now - 16.7)) / 16.7); last = now;
     let moving = false;
-    for (const key in cur) { cur[key] += (tgt[key] - cur[key]) * k; if (Math.abs(tgt[key] - cur[key]) > 0.01) moving = true; }
-    el.style.setProperty('--rx', cur.rx.toFixed(2) + 'deg');
-    el.style.setProperty('--ry', cur.ry.toFixed(2) + 'deg');
-    el.style.setProperty('--z', cur.z.toFixed(1) + 'px');
-    el.style.setProperty('--gx', cur.gx.toFixed(1) + '%');
+    for (const key in cur) { cur[key] += (tgt[key] - cur[key]) * k; if (Math.abs(tgt[key] - cur[key]) > near[key]) moving = true; else cur[key] = tgt[key]; }
+    el.style.setProperty('--rx', cur.rx.toFixed(3) + 'deg');
+    el.style.setProperty('--ry', cur.ry.toFixed(3) + 'deg');
+    el.style.setProperty('--z', cur.z.toFixed(2) + 'px');
     el.style.setProperty('--go', cur.go.toFixed(3));
     el.style.setProperty('--mx', cur.mx.toFixed(1) + '%');
     el.style.setProperty('--my', cur.my.toFixed(1) + '%');
     raf = moving ? requestAnimationFrame(step) : 0; if (!moving) last = 0;
+    if (work && !moving && !tgt.go) { lights.forEach((l) => l.remove()); lights = []; }
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+  const rest = () => { Object.assign(tgt, { rx: 0, ry: 0, z: 0, go: 0 }); kick(); }; // rim fades where it was
   zone.addEventListener('pointermove', (e) => {
     if (skip()) return;
-    const r = el.getBoundingClientRect();
+    const r = (work ? zone : el).getBoundingClientRect();
+    // A lifted work is a little larger than its place: over that margin the cursor has already left
+    if (work && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) { if (tgt.go) rest(); return; }
+    if (work && !lights.length) lights = ['shade', 'glare', 'rim'].map((c) => { const l = document.createElement('i'); l.className = c; if (c !== 'shade') l.innerHTML = LIGHT; el.append(l); return l; });
     const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
     const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
-    // The plate turns toward the cursor; the streak slides the same way
-    tgt.ry = nx * max; tgt.rx = -ny * max; tgt.gx = nx * 20; tgt.z = lift; tgt.go = 1;
+    // The plate turns toward the cursor
+    tgt.ry = nx * max; tgt.rx = -ny * max; tgt.z = lift; tgt.go = 1;
     tgt.mx = (nx + 1) * 50; tgt.my = (ny + 1) * 50; kick();
   });
-  zone.addEventListener('pointerleave', () => { Object.assign(tgt, { rx: 0, ry: 0, z: 0, gx: -60, go: 0 }); kick(); }); // rim fades where it was
+  zone.addEventListener('pointerleave', rest);
 }
 
 /* ---------- Home on a phone: no hover, so the glass slowly "breathes" (Brief #62) ----------
    One clock drives the shared glass and both labels with the same angles; the glass turns around
    its centre and the labels around the same point (the middle of the seam), so they move as one. */
 function glassBreathe(els) {
+  document.querySelectorAll('.glass .glare, .glass .rim').forEach((l) => { l.innerHTML = LIGHT; });
   let raf = 0, t0 = 0;
   const loop = (now) => {
     if (!narrow.matches) { raf = 0; els.forEach((l) => ['--rx', '--ry', '--z', '--go'].forEach((v) => l.style.removeProperty(v))); return; }
@@ -348,6 +359,27 @@ const icon = (name) => (window.TOOL_ICONS && TOOL_ICONS[name] ? `<svg viewBox="0
 const emLast = (str) => esc(str).replace(/(\S+)$/, '<em>$1</em>');
 function marquee(itemsHtml, { rev = false, dur = 48, label = '' } = {}) {
   return `<div class="marquee${rev ? ' rev' : ''}" style="--dur:${dur}s"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}><div class="track"${label ? ' aria-hidden="true"' : ''}>${itemsHtml}${itemsHtml}</div></div>`;
+}
+// Safari on a Mac stops CSS animations for as long as the page is being scrolled: the line stood still, then leapt ahead.
+// Transforms written by a script go on, so there (and only there) a script moves the lines, while they are on screen.
+const byScript = 'GestureEvent' in window && canHover && !reduce;
+document.documentElement.classList.toggle('by-script', byScript);
+const lines = new Set(); let linesRaf = 0;
+const moveLines = (now) => {
+  lines.forEach((l) => { const p = (now / l.dur) % 1; l.track.style.transform = `translate3d(${(-50 * (l.rev ? 1 - p : p)).toFixed(4)}%,0,0)`; });
+  linesRaf = lines.size ? requestAnimationFrame(moveLines) : 0;
+};
+const lio = new IntersectionObserver((es) => {
+  es.forEach((e) => { const l = e.target.line; if (e.isIntersecting) lines.add(l); else lines.delete(l); });
+  if (lines.size && !linesRaf) linesRaf = requestAnimationFrame(moveLines);
+}, { rootMargin: '100px 0px' });
+function runMarquees() {
+  if (!byScript) return;
+  lio.disconnect(); lines.clear(); // language switch rebuilds the lines
+  document.querySelectorAll('.marquee').forEach((m) => {
+    m.line = { track: m.querySelector('.track'), rev: m.classList.contains('rev'), dur: parseFloat(m.style.getPropertyValue('--dur')) * 1000 };
+    lio.observe(m);
+  });
 }
 function renderProfile(root) {
   const P = window.PROFILE; if (!P) return;
@@ -381,7 +413,6 @@ function renderProfile(root) {
     </div>
   </section>
   <div class="divider" aria-hidden="true">${marquee(`<span>${emLast(t(P.marquee))}</span>`.repeat(4), { dur: 36 })}</div>`;
-  initMarquees(root);
   initDrum(root.querySelector('.drum'));
 }
 const hasClipboard = () => !!(navigator.clipboard && window.isSecureContext);
@@ -469,24 +500,6 @@ function initEnvelope(btn, hint) {
   return { drop, landsIn: () => Math.max(0, landsAt - performance.now()) };
 }
 
-// Marquee speed eases down on hover and back up on leave (playbackRate, so no jump in position)
-function initMarquees(root) {
-  if (reduce) return;
-  root.querySelectorAll('.marquee').forEach((m) => {
-    const anim = m.querySelector('.track').getAnimations()[0]; if (!anim) return;
-    let rate = 1, target = 1, raf = 0;
-    const step = () => {
-      rate += (target - rate) * 0.08;
-      if (Math.abs(target - rate) < 0.005) rate = target;
-      anim.updatePlaybackRate ? anim.updatePlaybackRate(rate) : (anim.playbackRate = rate);
-      raf = rate === target ? 0 : requestAnimationFrame(step);
-    };
-    const go = (v) => { target = v; if (!raf) raf = requestAnimationFrame(step); };
-    m.addEventListener('pointerenter', () => go(0.2));
-    m.addEventListener('pointerleave', () => go(1));
-  });
-}
-
 // Experience drum: entries sit on a cylinder; page scroll turns it (no pinning).
 // pos 0..n-1 follows the drum's position in the viewport, smoothed with a lerp.
 // A short tick sounds when a new entry reaches the centre.
@@ -558,7 +571,7 @@ const io = new IntersectionObserver((es) => es.forEach((e) => {
   if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
 }), { threshold: 0.12 });
 let frames = [];
-const findFrames = () => { frames = [...document.querySelectorAll('.frame > img, .frame > video')].filter((m) => !m.closest('.deck-card, .ed, .spreads.compact')); };
+const findFrames = () => { frames = [...document.querySelectorAll('.frame > img, .frame > video')].filter((m) => !m.closest('.deck-card, .ed, .spreads.compact') && !(canHover && m.closest('.tilt'))); };
 
 /* ---------- Colophon in the footer: the site itself is part of the portfolio (Brief #65) ---------- */
 const SOURCE = 'https://github.com/wndrboii/portfolio-site';
@@ -600,7 +613,7 @@ document.querySelectorAll('.col-toggle').forEach((btn) => {
 
 function render(first) {
   document.documentElement.lang = LANG;
-  const gp = document.getElementById('gfx-profile'); if (gp) renderProfile(gp);
+  const gp = document.getElementById('gfx-profile'); if (gp) { renderProfile(gp); runMarquees(); }
   vio.disconnect(); // language switch rebuilds the DOM: drop the old videos
   const g = document.getElementById('graphics-feed'); if (g) { renderGraphics(g); renderJumps([...GRAPHICS.map((s) => [s.id, s.short || s.title]), ['gfx-contact', UI[LANG].contact]]); }
   const gc = document.getElementById('gfx-contact'); if (gc) renderContact(gc);
@@ -615,7 +628,7 @@ function render(first) {
   // Same parallax for every work (3D and Branding alike); deck cards fly on their own
   findFrames();
   if (canHover && !reduce) {
-    document.querySelectorAll('.frame.tilt').forEach((f) => glassTilt(f, f, { max: f.closest('.feature') ? 3 : 8, lift: 18 }));
+    document.querySelectorAll('.frame.tilt').forEach((f) => glassTilt(f, f.parentElement, { max: f.closest('.feature') ? 3 : 8, lift: 18 }));
     // On the narrow layout the halves form one plate, so they breathe together instead
     if (first) document.querySelectorAll('.lens[data-tilt]').forEach((l) => glassTilt(l, l.closest('.side'), { max: 9, lift: 60, skip: () => narrow.matches }));
   }
@@ -638,7 +651,7 @@ function tick() {
     const r = fr[i];
     if (r.bottom < 0 || r.top > h) return;
     const p = (r.top + r.height / 2 - h / 2) / h;
-    m.style.transform = `scale(1.08) translateY(${(p * -3.5).toFixed(2)}%)`;
+    m.style.transform = `translateY(${(p * -3.5).toFixed(2)}%)`;
   });
 }
 let ticking = false, lastScroll = -1e4;

@@ -54,6 +54,10 @@ async function checkPage(page, w) {
     const c = d.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 32; x.drawImage(e, 0, 0, 32, 32);
     if (!x.getImageData(0, 0, 32, 32).data.some((v, i) => i % 4 === 3 && v)) F('blank-image', e.currentSrc.split('/').pop());
   }
+  // One side clipped, the other open: Safari makes a layer millions of px large and everything inside shakes (docs/Safari tremor.md)
+  d.querySelectorAll('body, body *').forEach((e) => { const s = W.getComputedStyle(e); if ((s.overflowX === 'clip') !== (s.overflowY === 'clip')) F('half-clip', `${name(e).slice(0, 40)} overflow ${s.overflowX} ${s.overflowY}`, e.className || e.tagName); });
+  // Tilting works fit their frame, unclipped (docs/Safari tremor.md)
+  if (matchMedia('(hover:hover) and (pointer:fine)').matches) d.querySelectorAll('.frame.tilt').forEach((e) => { const m = e.querySelector('img,video'); if (getComputedStyle(e).overflowX !== 'visible' || (m && m.offsetWidth > e.offsetWidth + 1)) F('tilt-clipped', (m && (m.currentSrc || m.src).split('/').pop()) || 'frame'); });
   d.querySelectorAll('.ed .frame > img, .deck-card .frame > img').forEach((e) => { const a = e.getBoundingClientRect().width, b = e.parentElement.getBoundingClientRect().width; if (a > b * 1.01) F('work-cropped', `${e.src.split('/').pop()} zoomed ${(a / b).toFixed(2)}`); });
 
   // Structure
@@ -181,6 +185,30 @@ async function checkStops() {
   const playing = [...d.querySelectorAll('video')].filter((v) => !v.paused).length; if (playing > 1) bad(`${playing} videos play at once`);
 }
 
+// A cursor at the edge of a work: the tilt must not flutter, and nothing but opacity and transform may change (Safari repaints the picture otherwise)
+async function checkTilt() {
+  const W = await open('graphics.html', 1440), d = W.document; if (!W.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  const f = d.querySelector('.ed .frame.tilt'), F = (what) => add(fail, 'tilt-steady', 'graphics.html', 1440, what); if (!f) return F('no tilting work');
+  const frame = () => new Promise((r) => W.requestAnimationFrame(r)), ry = () => parseFloat(f.style.getPropertyValue('--ry')) || 0;
+  const paint = () => W.getComputedStyle(f).boxShadow + W.getComputedStyle(f, '::after').borderTopColor;
+  f.scrollIntoView({ block: 'center', behavior: 'instant' }); await wait(300);
+  const r = f.getBoundingClientRect(), y = Math.max(80, r.top + r.height / 2), before = paint(); let was = [], turns = 0;
+  // Events as a browser sends them: to whatever is under the cursor now, "leave" to whatever no longer is
+  const mouse = (x) => {
+    const hit = d.elementFromPoint(x, y), now = []; for (let e = hit; e; e = e.parentElement) now.push(e);
+    was.filter((e) => !now.includes(e)).forEach((e) => e.dispatchEvent(new W.PointerEvent('pointerleave', { pointerType: 'mouse' })));
+    if (hit) hit.dispatchEvent(new W.PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true, pointerType: 'mouse' })); was = now;
+  };
+  for (const inset of [2, 4, 6, 8]) {
+    let last = ry(), dir = 0;
+    for (let i = 0; i < 40; i++) { mouse(r.left + inset + (i % 2) * 0.5); await frame(); const v = ry(), s = Math.abs(v - last) < 0.02 ? 0 : Math.sign(v - last); if (s && dir && s !== dir) turns++; if (s) dir = s; last = v; }
+    if (inset === 8 && Math.abs(last) < 1) F('the work does not tilt'); if (inset === 8 && paint() !== before) F('shadow or border of the frame changes with the tilt: the picture is painted again on every frame');
+    if (inset < 8) { mouse(2); await wait(500); }
+  }
+  if (turns > 2) F(`the tilt changes direction ${turns} times with the cursor at the edge`);
+  mouse(2); await wait(1500); if (ry() || f.querySelector('.glare')) F('the work does not come to rest');
+}
+
 // Lab on IT: the demos do what their text says, whatever is pressed
 async function checkLab() {
   const page = 'it.html', W = await open(page, 1440), d = W.document, bad = (x) => add(fail, 'lab', page, 1440, x), $ = (s) => d.querySelector(s);
@@ -225,7 +253,7 @@ window.qa = (async () => {
   if (q.get('part') === 'behaviour' || !q.has('widths')) {
     for (const p of PAGES) await checkLanguage(p);
     if (PAGES.includes('index.html')) await checkSound();
-    if (PAGES.includes('graphics.html')) await checkStops();
+    if (PAGES.includes('graphics.html')) { await checkStops(); await checkTilt(); }
     if (PAGES.includes('it.html')) await checkLab();
   }
   if (music) localStorage.setItem('music', music);
