@@ -7,6 +7,7 @@
     const set = new URLSearchParams(location.search).get('stats');
     if (set === 'off') localStorage.setItem('stats', 'off');
     if (set === 'on') localStorage.removeItem('stats');
+    if (set) history.replaceState(null, '', location.pathname + location.hash); // else "Back" to this address would undo a later choice
     if (location.hostname !== 'sakalouski.vercel.app' || localStorage.getItem('stats') === 'off') return;
   } catch { return; }
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };

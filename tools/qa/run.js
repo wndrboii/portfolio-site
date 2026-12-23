@@ -127,6 +127,35 @@ async function checkLanguage(page) {
   en.click(); if (keep) localStorage.setItem('lang', keep); else localStorage.removeItem('lang');
 }
 
+// Footer: both lists open below the fixed nav; at no phone width does one control take the press of another or a "·" hang; the counting choice leaves the address
+async function checkFooter(page) {
+  const keep = ['lang', 'stats'].map((k) => [k, localStorage.getItem(k)]);
+  let W = await open(page, 320), d = W.document; const f = document.querySelector('iframe'), bad = (rule, w, x, key) => add(fail, rule, page, w, x, key);
+  const btns = [...d.querySelectorAll('footer .col-toggle')]; if (!btns.length) return;
+  for (const b of btns) {
+    const shell = d.getElementById(b.getAttribute('aria-controls')); b.click();
+    let y = NaN; for (let i = 0, still = 0; i < 40 && still < 4; i++) { await wait(100); const now = W.scrollY + shell.offsetHeight; still = now === y ? still + 1 : 0; y = now; } // until the height and the scroll have settled
+    const top = shell.querySelector('dt').getBoundingClientRect().top, nav = d.querySelector('.nav').getBoundingClientRect().bottom;
+    if (top < nav) bad('list-start', 320, `#${shell.id} starts at ${Math.round(top)}px, the nav ends at ${Math.round(nav)}px`);
+    if (d.querySelectorAll('.col-shell.open').length !== 1) bad('list-start', 320, 'two lists open at once');
+  }
+  btns.at(-1).click(); await wait(700);
+  for (const l of d.querySelectorAll('.lang button')) {
+    l.click();
+    for (let w = 320; w <= 560; w += 10) {
+      f.width = w; await wait(20); await go(W, d.documentElement.scrollHeight);
+      for (const e of d.querySelectorAll('footer > a, footer > .col-toggle')) {
+        const r = e.getBoundingClientRect(); let hit;
+        for (const y of [r.top + 3, r.bottom - 3]) for (let x = r.left + 2; x < r.right; x += 5) { const o = d.elementFromPoint(x, y)?.closest('a,button'); if (o && o !== e) hit = o; }
+        if (hit) bad('footer-taps', w, `${l.textContent}: ${name(hit)} takes the press of ${name(e)}`);
+      }
+      d.querySelectorAll('footer > .col-sep').forEach((s) => { const a = s.getClientRects(), b = s.nextElementSibling.getClientRects()[0]; if (a.length && Math.abs(a[0].top - b.top) > 6) bad('footer-taps', w, `${l.textContent}: "·" hangs at the end of a line`); });
+    }
+  }
+  W = await open(`${page}?stats=on`, 320); if (/stats=/.test(W.location.search)) bad('stats-address', 320, '?stats= stays in the address: "Back" undoes a later choice');
+  keep.forEach(([k, v]) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)));
+}
+
 // Sound: starts with the press, one short sound at a time, silence once input stops, music only from its button
 async function checkSound() {
   const page = 'index.html', bad = (x) => add(fail, 'sound', page, 1440, x), keep = localStorage.getItem('music');
@@ -250,6 +279,7 @@ window.qa = (async () => {
   const music = localStorage.getItem('music'); localStorage.removeItem('music'); // a remembered "on" would add 1.3 MB to every home page
   const t0 = performance.now();
   if (q.get('part') !== 'behaviour') for (const p of PAGES) for (const w of WIDTHS) { document.getElementById('head').textContent = `Running… ${p} ${w}`; try { await checkPage(p, w); } catch (e) { add(fail, 'runner', p, w, e.message); } }
+  if (WIDTHS.includes(320) && q.get('part') !== 'behaviour') for (const p of PAGES) await checkFooter(p);
   if (q.get('part') === 'behaviour' || !q.has('widths')) {
     for (const p of PAGES) await checkLanguage(p);
     if (PAGES.includes('index.html')) await checkSound();

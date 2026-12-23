@@ -24,6 +24,7 @@ One run at a time: two at once overload the computer, and the sound timing rule 
 | contrast, text-10px | WCAG AA on plain backgrounds; text of 10 px or more |
 | nav-gap, nav-height | nav items apart, same nav height on every page |
 | language, untranslated | PL/EN switch works; no text left in the other language |
+| list-start, footer-taps, stats-address | footer: an open list starts below the nav, one at a time; at 320-560 px, PL and EN, no control takes the press of another and no "·" hangs; `?stats=` leaves the address |
 | sound | starts with the press, one short sound at a time, none after the last press, music only from its button, which shows what is heard |
 | lab | IT: every self-check is green, the sort sorts, the tree lifts the pressed word, all 56 paths are the shortest (counted by another method), open rows survive a language switch |
 | stops | 3D: every work holds, no rest between two, the same work after a resize, one video plays; the light has the colour of the open work, one at a time, on a slow, fast and backward scroll, and goes out after the section |

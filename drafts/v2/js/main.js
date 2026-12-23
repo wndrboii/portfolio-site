@@ -4,9 +4,9 @@ let LANG = localStorage.getItem('lang') || (navigator.language.startsWith('pl') 
 const t = (v) => (v && typeof v === 'object' ? (v[LANG] ?? v.en ?? '') : (v ?? ''));
 const UI = {
   en: { enterBack: '← Enter', enter: 'Enter →', code: 'Code on GitHub ↗', gfxSub: '3D, motion, game marketing and brand identity.', itSub: 'My code, running. Press things.', moreCode: 'More code',
-    about: 'About', tools: 'Tools', exp: 'Experience', contact: 'Contact', copy: 'Click to copy', write: 'Click to write', copied: 'Copied to clipboard', music: 'Music', skip: 'Skip to content', sections: 'Sections', email: 'Email', github: 'GitHub', madeHow: 'How this site is made' },
+    about: 'About', tools: 'Tools', exp: 'Experience', contact: 'Contact', copy: 'Click to copy', write: 'Click to write', copied: 'Copied to clipboard', music: 'Music', skip: 'Skip to content', sections: 'Sections', email: 'Email', github: 'GitHub', madeHow: 'How this site is made', privacy: 'Privacy' },
   pl: { enterBack: '← Wejdź', enter: 'Wejdź →', code: 'Kod na GitHubie ↗', gfxSub: '3D, motion, grafika dla gier i identyfikacja marek.', itSub: 'Mój kod w działaniu. Można klikać.', moreCode: 'Więcej kodu',
-    about: 'O mnie', tools: 'Narzędzia', exp: 'Doświadczenie', contact: 'Kontakt', copy: 'Kliknij, aby skopiować', write: 'Kliknij, aby napisać', copied: 'Skopiowano do schowka', music: 'Muzyka', skip: 'Przejdź do treści', sections: 'Sekcje', email: 'E-mail', github: 'GitHub', madeHow: 'Jak powstała ta strona' },
+    about: 'O mnie', tools: 'Narzędzia', exp: 'Doświadczenie', contact: 'Kontakt', copy: 'Kliknij, aby skopiować', write: 'Kliknij, aby napisać', copied: 'Skopiowano do schowka', music: 'Muzyka', skip: 'Przejdź do treści', sections: 'Sekcje', email: 'E-mail', github: 'GitHub', madeHow: 'Jak powstała ta strona', privacy: 'Prywatność' },
 };
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -586,6 +586,31 @@ function renderColophon(dl) {
   dl.innerHTML = COLOPHON.map(([k, v], i) => `<dt style="--i:${i * 2}">${esc(t(k))}</dt><dd style="--i:${i * 2 + 1}">${
     v === null ? `<a href="${SOURCE}" target="_blank" rel="noopener">github.com/wndrboii/portfolio-site ↗</a>` : esc(t(v))}</dd>`).join('');
 }
+/* Privacy note, same list as the colophon (Brief #81). Change the counter, the host or add a form: update these texts. */
+// The address wins: js/stats.js runs after this file and saves ?stats= only then
+const uncounted = () => { const q = new URLSearchParams(location.search).get('stats'); if (q === 'off' || q === 'on') return q === 'off'; try { return localStorage.getItem('stats') === 'off'; } catch { return false; } };
+const PRIVACY = [
+  [{ en: 'Who', pl: 'Kto' }, { en: 'Bahdan Sakalouski, Poznań, is responsible for your data on this site. Write to {mail}.', pl: 'Administratorem danych na tej stronie jest Bahdan Sakalouski, Poznań. Kontakt: {mail}.' }],
+  [{ en: 'Visits', pl: 'Wizyty' }, { en: 'I count visits with Vercel Web Analytics to see which pages people open. It uses no third-party cookies. It records the page, the referring site, approximate location (country, region, city), device and browser. A visit is recognised by a code made from the request, discarded after 24 hours. I see only totals, never who you are. {stats}', pl: 'Liczę wizyty przez Vercel Web Analytics, żeby wiedzieć, które strony są otwierane. Bez cookies podmiotów trzecich. Zapisywane są: strona, źródło wejścia, przybliżona lokalizacja (kraj, region, miasto), urządzenie i przeglądarka. Wizytę rozpoznaje kod utworzony z zapytania, usuwany po 24 godzinach. Widzę tylko sumy, nie wiem, kim jesteś. {stats}' }],
+  [{ en: 'Hosting', pl: 'Hosting' }, { en: 'The site runs on Vercel Inc. (USA), which receives your IP address and technical data to deliver and protect it. Data may leave the EEA under the EU-U.S. Data Privacy Framework: {vercel}.', pl: 'Strona działa na serwerach Vercel Inc. (USA). Vercel otrzymuje adres IP i dane techniczne, aby ją wyświetlić i chronić. Dane mogą trafić poza EOG na zasadach EU-U.S. Data Privacy Framework: {vercel}.' }],
+  [{ en: 'Email', pl: 'E-mail' }, { en: 'If you write to me, I use your address and message only to reply, and delete them when they are no longer needed. My mailbox is Gmail (Google).', pl: 'Jeśli do mnie napiszesz, użyję adresu i treści wiadomości tylko do odpowiedzi i usunę je, gdy nie będą już potrzebne. Moja skrzynka to Gmail (Google).' }],
+  [{ en: 'Your browser', pl: 'Przeglądarka' }, { en: 'It remembers the language, the music switch, the place in the track and your choice about counting. The site does not send these anywhere.', pl: 'Zapamiętuje język, włączenie muzyki, miejsce w utworze i wybór dotyczący liczenia wizyt. Strona nigdzie tego nie wysyła.' }],
+  [{ en: 'Legal basis', pl: 'Podstawa' }, { en: 'Legitimate interest, Art. 6(1)(f) GDPR: running the site, counting visits, answering messages.', pl: 'Prawnie uzasadniony interes, art. 6 ust. 1 lit. f RODO: działanie strony, liczenie wizyt, odpowiadanie na wiadomości.' }],
+  [{ en: 'Your rights', pl: 'Twoje prawa' }, { en: 'You can ask to see, correct, delete or restrict your data, and object to its use. You can also complain to the Polish data protection authority, {uodo}.', pl: 'Możesz zażądać dostępu do danych, ich poprawienia, usunięcia lub ograniczenia przetwarzania oraz wnieść sprzeciw. Możesz też złożyć skargę do Prezesa UODO: {uodo}.' }],
+];
+function renderPrivacy(dl) {
+  const out = (url, label) => `<a href="${url}" target="_blank" rel="noopener">${label} ↗</a>`;
+  const off = uncounted(), pl = LANG === 'pl';
+  const links = {
+    mail: `<a href="mailto:${esc(PROFILE.email)}">${esc(PROFILE.email)}</a>`,
+    vercel: out('https://vercel.com/legal/privacy-policy', pl ? 'polityka prywatności Vercel' : 'Vercel privacy policy'),
+    uodo: out('https://uodo.gov.pl', 'uodo.gov.pl'),
+    stats: off // js/stats.js reads ?stats=, #privacy reopens this note after the reload
+      ? `${pl ? 'W tej przeglądarce wizyty nie są liczone.' : 'Visits from this browser are not counted.'} <a href="?stats=on#privacy">${pl ? 'Licz ponownie' : 'Count them again'}</a>`
+      : `<a href="?stats=off#privacy">${pl ? 'Nie licz moich wizyt' : 'Do not count my visits'}</a>`,
+  };
+  dl.innerHTML = PRIVACY.map(([k, v], i) => `<dt style="--i:${i * 2}">${esc(t(k))}</dt><dd style="--i:${i * 2 + 1}">${esc(t(v)).replace(/\{(\w+)\}/g, (_, n) => links[n])}</dd>`).join('');
+}
 function showColophon(shell) {
   const foot = shell.closest('footer');
   const r = foot.getBoundingClientRect();
@@ -597,6 +622,7 @@ document.querySelectorAll('.col-toggle').forEach((btn) => {
   const shell = document.getElementById(btn.getAttribute('aria-controls'));
   btn.addEventListener('click', () => {
     const open = btn.getAttribute('aria-expanded') !== 'true';
+    if (open) document.querySelectorAll('.col-toggle[aria-expanded="true"]').forEach((b) => b.click()); // one list at a time
     btn.setAttribute('aria-expanded', String(open));
     shell.classList.toggle('open', open);
     shell.inert = !open; // closed list: links not reachable by Tab
@@ -618,6 +644,7 @@ function render(first) {
   const it = document.getElementById('it-feed'); if (it) { renderLab(it); renderJumps([...IT.filter((p) => p.demo).map((p) => [p.id, t(p.short)]), ['more', UI[LANG].moreCode], ['it-contact', UI[LANG].contact]]); }
   const ic = document.getElementById('it-contact'); if (ic) renderContact(ic, false);
   const cl = document.getElementById('colophon-list'); if (cl) renderColophon(cl);
+  const pr = document.getElementById('privacy-list'); if (pr) renderPrivacy(pr);
   if (first) document.querySelectorAll('.code-bg').forEach((bg) => { bg.textContent = IT.map((p) => p.code).join('\n\n'); });
   document.querySelectorAll('[data-ui]').forEach((el) => { el.textContent = UI[LANG][el.dataset.ui]; });
   document.querySelectorAll('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === LANG)));
@@ -718,3 +745,4 @@ if (musicBtn) {
   show();
 }
 render(true);
+if (location.hash === '#privacy') document.querySelector('.col-toggle[aria-controls="privacy"]')?.click(); // link straight to the note
