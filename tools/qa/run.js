@@ -225,6 +225,10 @@ async function checkTurn() {
       from = `${w}x${h}`;
     }
   }
+  // Gone from a work to the top; the address bar comes out before the page has noted it; then a turn: stay at the top
+  f.width = 375; f.height = 812; await wait(300); await go(W, mid(d.querySelectorAll('.spread')[4]) + W.scrollY - 406); await wait(300);
+  await go(W, 0); f.height = 740; await wait(300); f.width = 812; f.height = 375; await wait(300);
+  if (W.scrollY > 5) add(fail, 'same-work', page, 812, `a turn at the top of the page throws to ${Math.round(W.scrollY)}px, to a work already left`);
 }
 
 // The cloud must drift, not stop and start: step its animations through a minute and count the moments of rest
@@ -240,11 +244,12 @@ async function checkCloud() {
   (info['graphics.html'] ??= {}).cloudRest = `${rest}%`;
   // It hangs over the cards, never over the words beside them, wherever it has drifted to
   const d = W.document, f = document.querySelector('iframe'), el = d.querySelector('.deck');
-  for (const [w, h] of [[768, 1024], [834, 1112], [900, 700], [1024, 768], [1024, 1366], [1110, 830], [1280, 640], [1440, 900], [1440, 700], [1920, 1080]]) {
+  for (const [w, h] of [[768, 1024], [834, 1112], [900, 700], [1024, 768], [1024, 1366], [1110, 830], [1280, 640], [1440, 900], [1440, 700], [1920, 1080], [1100, 620], [1920, 620]]) {
     f.width = w; f.height = h; await wait(200); await go(W, el.getBoundingClientRect().top + W.scrollY + 5); await wait(60);
     for (const l of d.querySelectorAll('.lang button')) {
       l.click(); const c = d.querySelector('.deck-cloud'), g = c.offsetWidth / 1256, o = c.getAnimations(); o.forEach((x) => x.cancel()); // l.click() builds a new cloud
       const r = c.getBoundingClientRect(), x0 = r.left + 228 * g - 12, y0 = r.top + 228 * g - 12, y1 = r.bottom - 228 * g + 12; // the letters without the glow, plus the drift
+      const nav = d.querySelector('.nav').getBoundingClientRect().bottom; if (y0 < nav) add(fail, 'cloud-text', 'graphics.html', w, `${w}x${h}: the cloud goes ${Math.round(nav - y0)}px under the nav`);
       const R = d.createRange(); for (const t of d.querySelectorAll('.deck-side .lead, .deck-intro, .deck-cap.on *')) { R.selectNodeContents(t); const hit = [...R.getClientRects()].find((q) => q.right > x0 && q.bottom > y0 && q.top < y1); if (hit) { add(fail, 'cloud-text', 'graphics.html', w, `${l.textContent} ${w}x${h}: the cloud covers "${t.textContent.slice(0, 24)}" by ${Math.round(hit.right - x0)}px`, l.textContent + w + h); break; } }
     }
   }

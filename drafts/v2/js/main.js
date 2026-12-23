@@ -131,7 +131,7 @@ function stepper({ el, stage, n, step, paint, toggle, onScroll }) {
       clearTimeout(idle); cancelAnimationFrame(raf); raf = 0; el.style.height = '';
       const size = `${innerWidth} list`; // width only: the height changes whenever a phone hides its address bar
       if (at >= 0 && s.size !== size) works[at].scrollIntoView({ block: 'center', behavior: 'instant' });
-      s.size = size; return;
+      s.size = size; idle = setTimeout(note, SETTLE_MS); return; // the note waiting above was dropped: take it anew
     }
     vh = stage.offsetHeight || innerHeight; // 100svh: stable, unlike innerHeight, which jumps as mobile toolbars collapse
     el.style.height = ((n - 1) * step + 1) * vh + 'px';
