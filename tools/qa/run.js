@@ -214,6 +214,20 @@ async function checkStops() {
   const playing = [...d.querySelectorAll('video')].filter((v) => !v.paused).length; if (playing > 1) bad(`${playing} videos play at once`);
 }
 
+// The cloud must drift, not stop and start: step its animations through a minute and count the moments of rest
+async function checkCloud() {
+  const W = await open('graphics.html', 1440), e = W.document.querySelector('.deck-cloud'); if (!e || W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const an = e.getAnimations(), at = []; if (!an.length) return add(fail, 'cloud-drift', 'graphics.html', 1440, 'the cloud does not move');
+  an.forEach((x) => x.pause());
+  for (let ms = 0; ms < 60000; ms += 100) {
+    an.forEach((x) => { x.currentTime = ms; }); const s = W.getComputedStyle(e), m = new DOMMatrix(s.transform), [x = 0, y = 0] = s.translate.split(' ').map((v) => parseFloat(v) || 0);
+    at.push([x + m.e, y + m.f, ((parseFloat(s.rotate) || 0) * Math.PI / 180 + Math.atan2(m.b, m.a)) * 150]); // turn: what the edge of the cloud travels
+  }
+  const v = at.slice(1).map((p, i) => Math.hypot(...p.map((c, k) => c - at[i][k]))), mid = [...v].sort((a, b) => a - b)[v.length >> 1], rest = Math.round(v.filter((x) => x < mid * 0.15).length / v.length * 100);
+  (info['graphics.html'] ??= {}).cloudRest = `${rest}%`;
+  if (rest > 3) add(fail, 'cloud-drift', 'graphics.html', 1440, `the cloud stands still ${rest}% of the time: it stops and starts again`);
+}
+
 // A cursor at the edge of a work: the tilt must not flutter, and nothing but opacity and transform may change (Safari repaints the picture otherwise)
 async function checkTilt() {
   const W = await open('graphics.html', 1440), d = W.document; if (!W.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
@@ -283,7 +297,7 @@ window.qa = (async () => {
   if (q.get('part') === 'behaviour' || !q.has('widths')) {
     for (const p of PAGES) await checkLanguage(p);
     if (PAGES.includes('index.html')) await checkSound();
-    if (PAGES.includes('graphics.html')) { await checkStops(); await checkTilt(); }
+    if (PAGES.includes('graphics.html')) { await checkStops(); await checkTilt(); await checkCloud(); }
     if (PAGES.includes('it.html')) await checkLab();
   }
   if (music) localStorage.setItem('music', music);

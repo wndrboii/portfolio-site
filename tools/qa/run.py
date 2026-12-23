@@ -29,6 +29,7 @@ try:
     jobs = [(p, part) for p in a.pages for part in ("widths=320,375", "widths=768,1440", "part=behaviour")]
     for n, (page, part) in enumerate(jobs):
         procs.append(subprocess.Popen([CHROME, "--headless=new", "--mute-audio", "--no-first-run", "--window-size=1480,1060",
+            "--hide-scrollbars", # a plugged-in mouse turns on 15 px scrollbars on a Mac: every width would be 15 px less
             "--autoplay-policy=no-user-gesture-required", f"--user-data-dir={tmp}/profile{n}",
             f"http://127.0.0.1:{port}/__qa/run.html?post=p{n}&pages={page}&{part}"], **quiet))
     files = [os.path.join(tmp, f"p{n}.json") for n in range(len(jobs))]

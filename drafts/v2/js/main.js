@@ -52,7 +52,7 @@ function deck(s) {
         <div class="title">${esc(t(w.title))}</div><div class="meta">${esc(t(w.meta))}</div><p>${esc(t(w.text))}</p></div>`).join('')}</div>
     </div>
     <div class="deck-stack"><div class="deck-pile">
-      ${s.cloud ? `<img class="deck-cloud" src="${s.cloud}" width="1000" height="583" alt="" aria-hidden="true">` : ''}
+      ${s.cloud ? media({ src: s.cloud, size: [1256, 922] }).replace('<img ', '<img class="deck-cloud" aria-hidden="true" ') : ''}
       ${s.items.map((w, i) => `<figure class="deck-card" style="z-index:${n - i}">
       <div class="frame">${media(w).replace('loading="lazy"', i < 3 ? 'loading="eager"' : 'loading="lazy"')}</div>
       <figcaption class="cap"><div class="row"><span class="title">${esc(t(w.title))}</span><span class="meta">${esc(t(w.meta))}</span></div>
@@ -361,12 +361,12 @@ function marquee(itemsHtml, { rev = false, dur = 48, label = '' } = {}) {
   return `<div class="marquee${rev ? ' rev' : ''}" style="--dur:${dur}s"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}><div class="track"${label ? ' aria-hidden="true"' : ''}>${itemsHtml}${itemsHtml}</div></div>`;
 }
 // Safari on a Mac stops CSS animations for as long as the page is being scrolled: the line stood still, then leapt ahead.
-// Transforms written by a script go on, so there (and only there) a script moves the lines, while they are on screen.
+// Transforms written by a script go on, so there (and only there) a script moves the lines and the cloud, while they are on screen.
 const byScript = 'GestureEvent' in window && canHover && !reduce;
 document.documentElement.classList.toggle('by-script', byScript);
 const lines = new Set(); let linesRaf = 0;
 const moveLines = (now) => {
-  lines.forEach((l) => { const p = (now / l.dur) % 1; l.track.style.transform = `translate3d(${(-50 * (l.rev ? 1 - p : p)).toFixed(4)}%,0,0)`; });
+  lines.forEach((l) => l.move(now));
   linesRaf = lines.size ? requestAnimationFrame(moveLines) : 0;
 };
 const lio = new IntersectionObserver((es) => {
@@ -377,9 +377,14 @@ function runMarquees() {
   if (!byScript) return;
   lio.disconnect(); lines.clear(); // language switch rebuilds the lines
   document.querySelectorAll('.marquee').forEach((m) => {
-    m.line = { track: m.querySelector('.track'), rev: m.classList.contains('rev'), dur: parseFloat(m.style.getPropertyValue('--dur')) * 1000 };
+    const track = m.querySelector('.track'), rev = m.classList.contains('rev'), dur = parseFloat(m.style.getPropertyValue('--dur')) * 1000;
+    m.line = { move(now) { const p = (now / dur) % 1; track.style.transform = `translate3d(${(-50 * (rev ? 1 - p : p)).toFixed(4)}%,0,0)`; } };
     lio.observe(m);
   });
+  const cloud = document.querySelector('.deck-cloud'); if (!cloud) return;
+  const wave = (now, size, sec) => (size * Math.sin(now / 1000 / sec * 2 * Math.PI)).toFixed(3); // CSS: .deck-cloud
+  cloud.line = { move(now) { cloud.style.transform = `translate3d(${wave(now, 10, 11.3)}px,${wave(now, 8, 8.7)}px,0) rotate(${wave(now, 2.2, 13.1)}deg)`; } };
+  lio.observe(cloud);
 }
 function renderProfile(root) {
   const P = window.PROFILE; if (!P) return;
@@ -637,9 +642,9 @@ document.querySelectorAll('.col-toggle').forEach((btn) => {
 
 function render(first) {
   document.documentElement.lang = LANG;
-  const gp = document.getElementById('gfx-profile'); if (gp) { renderProfile(gp); runMarquees(); }
+  const gp = document.getElementById('gfx-profile'); if (gp) renderProfile(gp);
   vio.disconnect(); // language switch rebuilds the DOM: drop the old videos
-  const g = document.getElementById('graphics-feed'); if (g) { renderGraphics(g); renderJumps([...GRAPHICS.map((s) => [s.id, s.short || s.title]), ['gfx-contact', UI[LANG].contact]]); }
+  const g = document.getElementById('graphics-feed'); if (g) { renderGraphics(g); renderJumps([...GRAPHICS.map((s) => [s.id, s.short || s.title]), ['gfx-contact', UI[LANG].contact]]); runMarquees(); }
   const gc = document.getElementById('gfx-contact'); if (gc) renderContact(gc);
   const it = document.getElementById('it-feed'); if (it) { renderLab(it); renderJumps([...IT.filter((p) => p.demo).map((p) => [p.id, t(p.short)]), ['more', UI[LANG].moreCode], ['it-contact', UI[LANG].contact]]); }
   const ic = document.getElementById('it-contact'); if (ic) renderContact(ic, false);

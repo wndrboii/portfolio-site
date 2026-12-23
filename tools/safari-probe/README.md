@@ -1,7 +1,7 @@
 # Defects that only the user's screen shows
 
 Tools for a Mac. Build into a temporary folder, never into the repository:
-`for t in recording layers edge; do swiftc -swift-version 5 -O tools/safari-probe/$t.swift -o "$TMPDIR/$t"; done`
+`for t in recording layers edge scroll; do swiftc -swift-version 5 -O tools/safari-probe/$t.swift -o "$TMPDIR/$t"; done`
 
 | Command | Answers |
 | --- | --- |
@@ -9,8 +9,9 @@ Tools for a Mac. Build into a temporary folder, never into the repository:
 | `recording FILE T0 T1 track "X,Y;X,Y"` | how far each patch moved, dx dy, against the last frame. Full-size px (frame px × 4). Take about 1 s at a time; put one patch on something that stands still, as a control |
 | `layers URL N dump` | every WebKit layer with its size, then repaints and CPU while work N tilts (N counts `.frame.tilt` from 0) |
 | `edge URL N right` (or `top`) | whether work N flutters under a cursor at its edge. `active false` or `move 0` at inset 30 = the mouse did not arrive, the run proves nothing |
+| `scroll URL .deck-cloud` | the wheel through the whole page: late frames and where, CPU, memory, biggest layers; then whether that element freezes while the page scrolls (Safari stops CSS animations then) |
 
-`layers` and `edge` open a window for some 15 s; run them one at a time. Giant layers: `layers URL N dump | grep -E '[|]([0-9]{6,}x|[0-9]+x[0-9]{6,})'` must print nothing.
+`layers`, `edge` and `scroll` open a window for some 15 s; run them one at a time. Giant layers: `layers URL N dump | grep -E '[|]([0-9]{6,}x|[0-9]+x[0-9]{6,})'` must print nothing.
 
 ## Reading the movement
 | In the recording | Suspect |

@@ -268,10 +268,14 @@ body.page-gfx{background:#050505}
 .deck-card .frame{background:none}
 .deck-card .frame img{width:100%;height:auto}
 .deck-card .cap{max-width:60ch}
-.deck-cloud{position:relative;display:block;height:auto;margin:0 0 var(--s-md);width:min(60vw,280px);pointer-events:none;z-index:5;opacity:.92;
-  animation:cloudSway 7s ease-in-out infinite alternate;will-change:transform;
-  filter:drop-shadow(0 0 10px rgba(255,255,255,.55)) drop-shadow(0 0 32px rgba(140,200,255,.45))} /* soft sky glow so it reads on dark */
-@keyframes cloudSway{0%{transform:translate3d(0,0,0) rotate(-2deg)}50%{transform:translate3d(-12px,10px,0) rotate(1deg)}100%{transform:translate3d(8px,-6px,0) rotate(2.5deg)}}
+/* The glow is part of the picture: the cloud itself is 800 of its 1256 px (--w), --g is the room for the glow on each side.
+   Three sine waves of unlike lengths (sideways, up and down, turn): never at rest all at once. Safari on a Mac: js moveLines, same numbers */
+.deck-cloud{--w:min(60vw,280px);--g:calc(var(--w)*-.285);position:relative;display:block;width:calc(var(--w)*1.57);max-width:none;height:auto;margin:var(--g) var(--g) calc(var(--g) + var(--s-md));
+  pointer-events:none;z-index:5;opacity:.92;will-change:transform;
+  animation:cloudX 5.65s cubic-bezier(.37,0,.63,1) -2.1s infinite alternate,cloudY 4.35s cubic-bezier(.37,0,.63,1) -6.3s infinite alternate,cloudTurn 6.55s cubic-bezier(.37,0,.63,1) -4.9s infinite alternate}
+@keyframes cloudX{from{translate:-10px 0}to{translate:10px 0}}
+@keyframes cloudY{from{transform:translateY(-8px)}to{transform:translateY(8px)}}
+@keyframes cloudTurn{from{rotate:-2.2deg}to{rotate:2.2deg}}
 
 .deck.pinned .deck-sticky{position:sticky;top:0;height:100svh;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);
   gap:clamp(32px,5vw,88px);align-items:center;padding-top:52px}
@@ -287,7 +291,7 @@ body.page-gfx{background:#050505}
 .deck.pinned .deck-card .frame{box-shadow:0 30px 80px -20px rgba(0,0,0,.75)}
 .deck.pinned .deck-card .cap{display:none}
 .deck.pinned .deck-pile{position:relative;display:grid;place-items:center;width:min(100%,calc(60svh * 16 / 9));aspect-ratio:16/9}
-.deck.pinned .deck-cloud{position:absolute;left:0;top:0;margin:0;z-index:20;translate:-58% -74%;transition:opacity .3s linear;width:clamp(220px,19vw,340px)} /* hangs on the cards' top-left corner */
+.deck.pinned .deck-cloud{--w:clamp(220px,19vw,340px);position:absolute;left:calc(var(--w)*-.58);top:calc(var(--w)*-.431);margin:var(--g);z-index:20} /* hangs on the cards' top-left corner */
 
 /* 3D compact (desktop): a pinned stage; the strip of works moves through it and stops on each (js: stepper).
    Short slots, so neighbours peek in; the work in the middle opens. --e from JS: 0 folded … 1 open */
@@ -362,7 +366,7 @@ body.page-gfx{background:#050505}
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
 .marquee .track{display:inline-flex;will-change:transform;animation:marquee var(--dur,48s) linear infinite}
 .marquee.rev .track{animation-direction:reverse}
-html.by-script .marquee .track{animation:none}
+html.by-script :is(.marquee .track,.deck-cloud){animation:none}
 @keyframes marquee{to{transform:translateX(-50%)}}
 .tools{padding:var(--s-section) 0}
 .tools .kicker-sm{text-align:center;margin-bottom:var(--s-xl)}
