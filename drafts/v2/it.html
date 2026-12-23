@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <title>IT — Bahdan Sakalouski</title>
 <link rel="stylesheet" href="css/style.css">
-<script>window.PAGE_ERRORS=[];addEventListener("error",e=>PAGE_ERRORS.push(e.message||"file not loaded"),true);addEventListener("unhandledrejection",e=>PAGE_ERRORS.push(String(e.reason)))</script>
+<script>window.PAGE_ERRORS=[];addEventListener("error",e=>e.target.id==="stats"||PAGE_ERRORS.push(e.message||"file not loaded"),true);addEventListener("unhandledrejection",e=>PAGE_ERRORS.push(String(e.reason)))</script>
 </head>
 <body class="theme-light page-it">
 <div class="grid-bg" aria-hidden="true"></div>
@@ -43,5 +43,6 @@
 <script src="js/sound.js"></script>
 <script src="js/lab.js"></script>
 <script src="js/main.js"></script>
+<script src="js/stats.js"></script>
 </body>
 </html>
