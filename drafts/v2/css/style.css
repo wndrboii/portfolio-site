@@ -20,6 +20,7 @@ html{scroll-behavior:smooth;overflow-x:hidden;overflow-x:clip} /* clip: wide dec
 body{font-family:var(--font);color:var(--ink);background:var(--canvas);font-size:17px;line-height:1.47;letter-spacing:-.374px;-webkit-font-smoothing:antialiased;overflow:clip} /* clip, not hidden: hidden would make body a scroll container and break position:sticky */
 body.theme-dark{background:#050505;color:#fff}
 body.theme-light{background:var(--parchment)}
+body.home{background:#050505} /* seen only when a phone pulls the page past its edge: as dark as the browser bar (theme-color), not white */
 img,video{display:block;max-width:100%}
 a{color:inherit;text-decoration:none}
 /* Touch: no grey/blue tap flash, no double-tap zoom delay on controls */
@@ -291,7 +292,8 @@ body.page-gfx{background:#050505}
 .deck.pinned .deck-card .frame{box-shadow:0 30px 80px -20px rgba(0,0,0,.75)}
 .deck.pinned .deck-card .cap{display:none}
 .deck.pinned .deck-pile{position:relative;display:grid;place-items:center;width:min(100%,calc(60svh * 16 / 9));aspect-ratio:16/9}
-.deck.pinned .deck-cloud{--w:clamp(220px,19vw,340px);position:absolute;left:calc(var(--w)*-.58);top:calc(var(--w)*-.431);margin:var(--g);z-index:20} /* hangs on the cards' top-left corner */
+.deck.pinned .deck-cloud{--w:clamp(220px,19vw,340px);position:absolute;left:calc(-1*min(var(--w)*.58,160px));top:calc(var(--w)*-.431);margin:var(--g);z-index:20} /* hangs on the cards' top-left corner */
+@media (max-width:1100px){.deck.pinned .deck-cloud{left:-4vw;top:calc(var(--w)*-.68)}} /* the text is close here: over the gap between the columns and above the cards */
 
 /* 3D compact (desktop): a pinned stage; the strip of works moves through it and stops on each (js: stepper).
    Short slots, so neighbours peek in; the work in the middle opens. --e from JS: 0 folded … 1 open */

@@ -91,7 +91,7 @@ const dwell = (p) => { const i = Math.floor(p), f = p - i; return i + smooth(cla
 const steppers = [];
 // el: tall section; stage: its sticky child; step: screens of scroll per work; paint(pos, visible); toggle(on)
 function stepper({ el, stage, n, step, paint, toggle, onScroll }) {
-  const s = { el, on: false, pos: 0, target: 0 };
+  const s = { el, on: false, pos: 0, target: 0, at: -1 }; // at: the work being looked at, -1 = none in this section
   let vh = 0, raf = 0, last = 0, idle = 0;
   const raw = (r) => clamp(-r.top / (step * vh), 0, n - 1);
   const frame = (now) => {
@@ -103,8 +103,14 @@ function stepper({ el, stage, n, step, paint, toggle, onScroll }) {
     if (!raf) last = 0;
   };
   const kick = () => { if (!raf && s.pos !== s.target) raf = requestAnimationFrame(frame); };
+  // Plain list: the work in the middle of the screen, noted once the scroll rests
+  const works = el.querySelectorAll('.spread, .deck-card');
+  const note = () => {
+    const c = innerHeight / 2, r = el.getBoundingClientRect(); s.at = -1; if (r.top > c || r.bottom < c) return;
+    let near = Infinity; works.forEach((w, i) => { const q = w.getBoundingClientRect(), far = Math.abs(q.top + q.height / 2 - c); if (far < near) { near = far; s.at = i; } });
+  };
   s.scroll = () => {
-    if (!s.on) return;
+    if (!s.on) { clearTimeout(idle); idle = setTimeout(note, SETTLE_MS); return; }
     const r = el.getBoundingClientRect(), visible = r.top < vh && r.bottom > 0;
     if (onScroll) onScroll(r);
     clearTimeout(idle);
@@ -118,13 +124,14 @@ function stepper({ el, stage, n, step, paint, toggle, onScroll }) {
     idle = setTimeout(() => { s.target = Math.round(raw(el.getBoundingClientRect())); kick(); }, SETTLE_MS);
   };
   s.measure = () => {
-    const at = s.on ? s.at : -1; // a turned tablet or a resized window stays on the same work
+    const at = s.at; // a turned tablet or a resized window stays on the same work
     s.on = motionOK();
     toggle(s.on);
     if (!s.on) {
       clearTimeout(idle); cancelAnimationFrame(raf); raf = 0; el.style.height = '';
-      if (at >= 0) el.querySelectorAll('.spread, .deck-card')[at].scrollIntoView({ block: 'center', behavior: 'instant' });
-      return;
+      const size = `${innerWidth} list`; // width only: the height changes whenever a phone hides its address bar
+      if (at >= 0 && s.size !== size) works[at].scrollIntoView({ block: 'center', behavior: 'instant' });
+      s.size = size; return;
     }
     vh = stage.offsetHeight || innerHeight; // 100svh: stable, unlike innerHeight, which jumps as mobile toolbars collapse
     el.style.height = ((n - 1) * step + 1) * vh + 'px';

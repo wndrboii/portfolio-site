@@ -52,5 +52,5 @@ for p in late: print(f"BROKEN {p}: no result in {LIMIT} s")
 for kind, items in (("FAIL", fail), ("WARN", warn)):
     for f in items: print(kind, f["rule"], "|", f["page"], "|", *f["at"], "|", f["what"], f"(x{f['n']})" if f["n"] > len(f["at"]) else "")
 for (page, part), r in zip(jobs, parts):
-    if r and page in r["info"]: print("info", page, part, json.dumps(r["info"][page]))
+    if r and page in r["info"]: print("info", page, part, f'{r["seconds"]} s', json.dumps(r["info"][page]))
 sys.exit(2 if late else 1 if fail else 0)

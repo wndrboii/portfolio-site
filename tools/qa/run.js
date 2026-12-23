@@ -206,12 +206,25 @@ async function checkStops() {
   if (Math.max(info.glowJump.fast, info.glowJump.back) > 0.45) bad(`light flashes on a fast scroll: ${JSON.stringify(info.glowJump)}`);
   await go(W, top + n * step + W.innerHeight); await wait(200); if (glow().length) bad('light stays on after the section');
   if (!pinned) return;
-  const f = document.querySelector('iframe'), k = n - 3; // turn the tablet: the same work stays
-  for (const [w, h] of [[1024, 768], [768, 1024], [1440, 900]]) {
-    if (w === 1024) { f.width = w; f.height = h; await wait(400); await go(W, el.getBoundingClientRect().top + W.scrollY + k * (el.offsetHeight - h) / (n - 1)); await settle(() => open_() === k); } else { f.width = w; f.height = h; await settle(() => open_() === k); }
-    if (open_() !== k) bad(`after a resize to ${w}x${h} work ${open_() + 1} is open instead of ${k + 1}`);
-  }
   const playing = [...d.querySelectorAll('video')].filter((v) => !v.paused).length; if (playing > 1) bad(`${playing} videos play at once`);
+}
+
+// A turned tablet or a resized window stays on the same work: pinned stage, plain list and back, in both sections
+async function checkTurn() {
+  const page = 'graphics.html', W = await open(page, 1440), d = W.document, f = document.querySelector('iframe'); if (W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+  for (const [box, one] of [['.deck', '.deck-card'], ['.spreads', '.spread']]) {
+    const el = d.querySelector(box), all = [...el.querySelectorAll(one)], n = all.length, k = n - 3, pinned = () => el.matches('.pinned, .compact');
+    const now = () => { const r = el.getBoundingClientRect(); return pinned() ? -r.top / (r.height - el.firstElementChild.offsetHeight) * (n - 1) : all.reduce((b, e, i) => (Math.abs(mid(e) - W.innerHeight / 2) < Math.abs(mid(all[b]) - W.innerHeight / 2) ? i : b), 0); };
+    f.width = 1440; f.height = 900; await wait(250); await go(W, el.getBoundingClientRect().top + W.scrollY + k * (el.offsetHeight - 900) / (n - 1)); await wait(300);
+    let from = '1440x900';
+    for (const [w, h] of [[1024, 768], [768, 1024], [375, 812], [812, 375], [375, 812], [768, 1024], [375, 812], [1440, 900]]) {
+      f.width = w; f.height = h; await wait(300); const at = now(); // longer than the pause after which the page notes the work
+      if (Math.abs(at - k) > 0.3) { add(fail, 'same-work', page, w, `${box}: ${from} to ${w}x${h} shows work ${(at + 1).toFixed(1)} instead of ${k + 1}`); const r = el.getBoundingClientRect(); // stand on it again, so that one fault is not counted twice
+        if (pinned()) await go(W, r.top + W.scrollY + k * (r.height - el.firstElementChild.offsetHeight) / (n - 1)); else await go(W, mid(all[k]) + W.scrollY - h / 2); await wait(300); }
+      from = `${w}x${h}`;
+    }
+  }
 }
 
 // The cloud must drift, not stop and start: step its animations through a minute and count the moments of rest
@@ -225,6 +238,16 @@ async function checkCloud() {
   }
   const v = at.slice(1).map((p, i) => Math.hypot(...p.map((c, k) => c - at[i][k]))), mid = [...v].sort((a, b) => a - b)[v.length >> 1], rest = Math.round(v.filter((x) => x < mid * 0.15).length / v.length * 100);
   (info['graphics.html'] ??= {}).cloudRest = `${rest}%`;
+  // It hangs over the cards, never over the words beside them, wherever it has drifted to
+  const d = W.document, f = document.querySelector('iframe'), el = d.querySelector('.deck');
+  for (const [w, h] of [[768, 1024], [834, 1112], [900, 700], [1024, 768], [1024, 1366], [1110, 830], [1280, 640], [1440, 900], [1440, 700], [1920, 1080]]) {
+    f.width = w; f.height = h; await wait(200); await go(W, el.getBoundingClientRect().top + W.scrollY + 5); await wait(60);
+    for (const l of d.querySelectorAll('.lang button')) {
+      l.click(); const c = d.querySelector('.deck-cloud'), g = c.offsetWidth / 1256, o = c.getAnimations(); o.forEach((x) => x.cancel()); // l.click() builds a new cloud
+      const r = c.getBoundingClientRect(), x0 = r.left + 228 * g - 12, y0 = r.top + 228 * g - 12, y1 = r.bottom - 228 * g + 12; // the letters without the glow, plus the drift
+      const R = d.createRange(); for (const t of d.querySelectorAll('.deck-side .lead, .deck-intro, .deck-cap.on *')) { R.selectNodeContents(t); const hit = [...R.getClientRects()].find((q) => q.right > x0 && q.bottom > y0 && q.top < y1); if (hit) { add(fail, 'cloud-text', 'graphics.html', w, `${l.textContent} ${w}x${h}: the cloud covers "${t.textContent.slice(0, 24)}" by ${Math.round(hit.right - x0)}px`, l.textContent + w + h); break; } }
+    }
+  }
   if (rest > 3) add(fail, 'cloud-drift', 'graphics.html', 1440, `the cloud stands still ${rest}% of the time: it stops and starts again`);
 }
 
@@ -294,10 +317,11 @@ window.qa = (async () => {
   const t0 = performance.now();
   if (q.get('part') !== 'behaviour') for (const p of PAGES) for (const w of WIDTHS) { document.getElementById('head').textContent = `Running… ${p} ${w}`; try { await checkPage(p, w); } catch (e) { add(fail, 'runner', p, w, e.message); } }
   if (WIDTHS.includes(320) && q.get('part') !== 'behaviour') for (const p of PAGES) await checkFooter(p);
+  if (WIDTHS.includes(320) && q.get('part') !== 'behaviour' && PAGES.includes('graphics.html')) { await checkCloud(); await checkTurn(); }
   if (q.get('part') === 'behaviour' || !q.has('widths')) {
     for (const p of PAGES) await checkLanguage(p);
     if (PAGES.includes('index.html')) await checkSound();
-    if (PAGES.includes('graphics.html')) { await checkStops(); await checkTilt(); await checkCloud(); }
+    if (PAGES.includes('graphics.html')) { await checkStops(); await checkTilt(); }
     if (PAGES.includes('it.html')) await checkLab();
   }
   if (music) localStorage.setItem('music', music);
