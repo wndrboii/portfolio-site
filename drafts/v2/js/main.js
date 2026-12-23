@@ -3,9 +3,9 @@
 let LANG = localStorage.getItem('lang') || (navigator.language.startsWith('pl') ? 'pl' : 'en');
 const t = (v) => (v && typeof v === 'object' ? (v[LANG] ?? v.en ?? '') : (v ?? ''));
 const UI = {
-  en: { enterBack: '← Enter', enter: 'Enter →', code: 'Code on GitHub ↗', gfxSub: '3D, motion, game marketing and brand identity.', itSub: 'My code, running. Press things.', moreCode: 'More code',
+  en: { enterBack: '← Enter', enter: 'Enter →', code: 'Code on GitHub ↗', gfxSub: 'Game marketing, 3D, motion and brand identity.', itSub: 'My code, running. Press things.', moreCode: 'More code',
     about: 'About', tools: 'Tools', exp: 'Experience', contact: 'Contact', copy: 'Click to copy', write: 'Click to write', copied: 'Copied to clipboard', music: 'Music', skip: 'Skip to content', sections: 'Sections', email: 'Email', github: 'GitHub', madeHow: 'How this site is made', privacy: 'Privacy' },
-  pl: { enterBack: '← Wejdź', enter: 'Wejdź →', code: 'Kod na GitHubie ↗', gfxSub: '3D, motion, grafika dla gier i identyfikacja marek.', itSub: 'Mój kod w działaniu. Można klikać.', moreCode: 'Więcej kodu',
+  pl: { enterBack: '← Wejdź', enter: 'Wejdź →', code: 'Kod na GitHubie ↗', gfxSub: 'Grafika dla gier, 3D, motion i identyfikacja marek.', itSub: 'Mój kod w działaniu. Można klikać.', moreCode: 'Więcej kodu',
     about: 'O mnie', tools: 'Narzędzia', exp: 'Doświadczenie', contact: 'Kontakt', copy: 'Kliknij, aby skopiować', write: 'Kliknij, aby napisać', copied: 'Skopiowano do schowka', music: 'Muzyka', skip: 'Przejdź do treści', sections: 'Sekcje', email: 'E-mail', github: 'GitHub', madeHow: 'Jak powstała ta strona', privacy: 'Prywatność' },
 };
 const esc = (s = '') => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -73,9 +73,9 @@ function renderGraphics(root) {
     return `<section id="${s.id}" class="sec-${s.layout}">${head}${body}</section>`;
   }).join('');
   steppers.length = 0; // language switch: the old DOM is gone
-  initSpreads(root.querySelector('.spreads'));
   initDeck(root.querySelector('.deck'));
-  steppers.forEach((s) => s.measure());
+  initSpreads(root.querySelector('.spreads'));
+  steppers.sort((a, b) => a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1).forEach((s) => s.measure()); // from the top of the page: a stage sets its height, which moves all below it
 }
 
 /* ---------- Pinned stages: page scroll steps through works, and every work gets a stop ----------
@@ -193,11 +193,12 @@ function initSpreads(el) {
       strip.style.transform = `translate3d(0,${(-pos * SLOT * s.vh).toFixed(1)}px,0)`;
       sps.forEach((p, i) => {
         const d = i - pos, e = Math.round(smooth(clamp(1 - Math.abs(d), 0, 1)) * 500) / 500;
+        // The next one is ready in time. A big picture unpacks for some 50 ms: on its first frame Safari did that in the middle of the scroll
+        if (visible && !p.ready && Math.abs(d) < 1.6) { p.ready = true; if (p.pic.tagName === 'VIDEO') p.pic.preload = 'auto'; else { p.pic.loading = 'eager'; p.pic.decode().catch(() => {}); } }
         // Only the open work plays: several big loops decoding at once made the whole page stutter
         if (p.pic.tagName === 'VIDEO') {
           const play = visible && e > 0.3;
           if (play !== p.playing) { p.playing = play; if (play) { const q = p.pic.play(); if (q) q.catch(() => {}); } else p.pic.pause(); }
-          if (visible && Math.abs(d) < 1.6 && p.pic.preload === 'none') p.pic.preload = 'auto'; // the next one is ready in time
         }
         if (e === p.e) return;
         p.e = e;

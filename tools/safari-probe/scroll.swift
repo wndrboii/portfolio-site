@@ -1,8 +1,8 @@
 import AppKit
 import WebKit
-// usage: scroll URL [CSS selector of a moving element] — rolls the wheel through the whole page, then nudges it over the element
+// usage: scroll URL [CSS selector of a moving element, or ""] [JS to run first; what it leaves in window.NOTE is printed] — rolls the wheel through the whole page, then nudges it over the element
 let a = CommandLine.arguments
-let url = URL(string: a[1])!, moving = a.count > 2 ? a[2] : ""
+let url = URL(string: a[1])!, moving = a.count > 2 ? a[2] : "", setup = a.count > 3 ? a[3] : ""
 final class D: NSObject, WKNavigationDelegate {
   var w: NSWindow!, v: WKWebView!, link: CADisplayLink?
   var name = "", seen: [CATransform3D] = [], watch = false, onTick: (() -> Void)?
@@ -37,6 +37,7 @@ final class D: NSObject, WKNavigationDelegate {
   }
   func run() async {
     await sleep(1.5)
+    if !setup.isEmpty { _ = await js(setup) }
     let max = (await js("return document.documentElement.scrollHeight - innerHeight") as! NSNumber).doubleValue
     _ = await js("window.G=[]; let p=0; const f=t=>{ if(p) G.push([t-p,scrollY]); p=t; window.R=requestAnimationFrame(f) }; requestAnimationFrame(f)")
     let step = 40.0, c0 = cpu("_webProcessIdentifier"), g0 = cpu("_gpuProcessIdentifier"), t0 = CACurrentMediaTime(); var sent = 0.0, first = true
@@ -46,6 +47,7 @@ final class D: NSObject, WKNavigationDelegate {
     let dt = CACurrentMediaTime() - t0, c1 = cpu("_webProcessIdentifier"), g1 = cpu("_gpuProcessIdentifier")
     let r = await js("cancelAnimationFrame(R); const s=G.map(x=>x[0]).sort((a,b)=>a-b), m=s[s.length>>1]; return `reached ${Math.round(scrollY)}, page frames ${G.length}, median ${m.toFixed(1)} ms, p95 ${s[s.length*.95|0].toFixed(1)}, max ${s.at(-1).toFixed(0)}, late (over 1.5 median) ${G.filter(x=>x[0]>m*1.5).length}\\n  worst [ms, at px]: ${JSON.stringify([...G].sort((a,b)=>b[0]-a[0]).slice(0,6).map(x=>x.map(Math.round)))}`") ?? ""
     print("scroll of \(Int(max)) px in \(String(format: "%.1f", dt)) s | \(r)")
+    if !setup.isEmpty { print("  NOTE", await js("return JSON.stringify(window.NOTE)") ?? "") }
     var big: [(Double, String)] = [], n = 0
     walk(v.layer!) { l in n += 1; big.append((Double(l.bounds.width * l.bounds.height), "\(Int(l.bounds.width))x\(Int(l.bounds.height)) \((l.name ?? "-").prefix(60))")) }
     print(String(format: "  CPU page %.0f%%, gpu-proc %.0f%% | gpu-proc memory %.0f MB | %d layers", (c1.0 - c0.0) / dt * 100, (g1.0 - g0.0) / dt * 100, g1.1, n))
