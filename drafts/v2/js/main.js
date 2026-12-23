@@ -405,12 +405,10 @@ function renderProfile(root) {
     ${marquee(toolHtml([...shifted, ...shifted]), { rev: true, dur: 56 })}
   </section>
   <section class="blk exp" aria-label="${UI[LANG].exp}">
-    <div class="exp-grid">
-      <div class="reveal"><div class="kicker-sm">${UI[LANG].exp}</div><h2 class="serif">${emLast(UI[LANG].exp)}</h2></div>
-      <div class="drum${reduce ? ' static' : ''}"><ol>${P.timeline.map((e) => `
+    <h2 class="kicker-sm reveal">${UI[LANG].exp}</h2>
+    <div class="drum${reduce ? ' static' : ''}"><ol>${P.timeline.map((e) => `
         <li><span class="yr">${esc(t(e.year))}</span><div><h3>${esc(e.title)}</h3><div class="role">${esc(t(e.role))}</div><div class="txt">${esc(t(e.text))}</div></div></li>`).join('')}
-      </ol></div>
-    </div>
+    </ol></div>
   </section>
   <div class="divider" aria-hidden="true">${marquee(`<span>${emLast(t(P.marquee))}</span>`.repeat(4), { dur: 36 })}</div>`;
   initDrum(root.querySelector('.drum'));
