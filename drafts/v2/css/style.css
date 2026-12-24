@@ -48,6 +48,7 @@ a:focus-visible,button:focus-visible{outline:2px solid currentColor;outline-offs
 .nav .links a[aria-current=page]{opacity:1}
 .nav .links a[aria-current=page]::before{content:"";position:absolute;left:0;right:0;bottom:-3px;height:1px;background:currentColor} /* where am I: not by brightness alone */
 @media (hover:hover) and (pointer:fine){.nav .links a:hover{opacity:1}}
+.nav .lang{white-space:nowrap} /* PL and EN never one above the other */
 .nav .lang button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;opacity:.7;padding:4px 6px;transition:opacity .2s var(--ease)}
 /* Tap zones >= 44px tall (Brief #59): invisible hit area, layout unchanged */
 .nav a,.nav .lang button,footer a,.contact a,.labs .link,.facts dd a{position:relative}
@@ -180,16 +181,10 @@ main.page-fade{min-height:100vh;min-height:100lvh}
 
 .frame{position:relative;overflow:hidden;background:rgba(127,127,127,.08)}
 .frame img,.frame video{width:100%;height:auto} /* layouts and banners are shown whole */
-/* Touch: 3D works have parallax, so they are 8% larger than the frame */
-.sp-media .frame{aspect-ratio:var(--r)}
-.sp-media .frame img,.sp-media .frame video{position:absolute;left:-4%;top:-4%;width:108%;max-width:none;height:108%;will-change:transform}
 /* A tilting work is not clipped: it fits its frame exactly (docs/Safari tremor.md) */
-.spreads.compact .frame img,.spreads.compact .frame video{left:0;top:0;width:100%;height:100%;transform:none;will-change:auto}
-.spreads.compact .frame,.ed-media .frame{overflow:visible}
-@media (hover:hover) and (pointer:fine){
-  .sp-media .frame{overflow:visible}
-  .sp-media .frame img,.sp-media .frame video{left:0;top:0;width:100%;height:100%;will-change:auto}
-}
+.frame.tilt{overflow:visible}
+.sp-media .frame{aspect-ratio:var(--r)}
+.sp-media .frame img,.sp-media .frame video{position:absolute;inset:0;height:100%}
 .cap{padding-top:var(--s-sm);font-size:14px;letter-spacing:-.224px}
 .cap .row{display:flex;justify-content:space-between;gap:var(--s-md)}
 .cap .title{font-weight:600}
@@ -197,10 +192,14 @@ main.page-fade{min-height:100vh;min-height:100lvh}
 .theme-dark .cap .meta,.theme-dark .cap .text{color:var(--muted-dark)}
 .cap .text{color:var(--muted);margin-top:4px;max-width:60ch}
 
-/* Glass tilt on mosaic works: the frame turns toward the cursor, a light streak crosses it */
-.tilt{--rx:0deg;--ry:0deg;--z:0px;--go:0;--mx:50%;--my:50%;
-  transform:perspective(1100px) translateZ(var(--z)) rotateX(var(--rx)) rotateY(var(--ry));will-change:transform}
+/* Glass tilt on works: the frame turns toward the cursor or the finger, a light streak crosses it.
+   .live (from JS): always with a mouse, on touch only while a finger is on the work, so phones keep no idle layers */
+.tilt{--rx:0deg;--ry:0deg;--z:0px;--go:0;--mx:50%;--my:50%}
+.tilt.live{transform:perspective(1100px) translateZ(var(--z)) rotateX(var(--rx)) rotateY(var(--ry));will-change:transform}
 .tilt::after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid rgba(255,255,255,.06)}
+/* Up and down stays with the browser: it scrolls without asking the script. Sideways and holding belong to the work (js: touchTilt) */
+.tilt{touch-action:pan-y pinch-zoom}
+@media (hover:none){.tilt{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.tilt img{-webkit-user-drag:none}}
 /* Shadow and bright edge while tilted (added by JS with the lights). A layer of their own, painted once and faded by opacity:
    as a shadow of the frame itself they made Safari paint the whole picture again on every frame. */
 .shade{position:absolute;inset:0;z-index:1;pointer-events:none;border:1px solid rgba(255,255,255,.18);box-shadow:0 30px 60px -30px rgba(0,0,0,.8);opacity:var(--go);will-change:opacity}
@@ -281,8 +280,8 @@ body.page-gfx{background:#050505}
 .deck.pinned .deck-sticky{position:sticky;top:0;height:100svh;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);
   gap:clamp(32px,5vw,88px);align-items:center;padding-top:52px}
 .deck.pinned .deck-caps{display:grid;margin-top:var(--s-xl)}
-.deck-cap{grid-area:1/1;opacity:0;transform:translateY(10px);transition:opacity .45s var(--ease),transform .45s var(--ease);pointer-events:none}
-.deck-cap.on{opacity:1;transform:none;pointer-events:auto}
+.deck-cap{grid-area:1/1;opacity:0;will-change:transform,opacity;pointer-events:none} /* js: initDeck, together with the cards */
+.deck-cap.on{pointer-events:auto}
 .deck-cap .num{font:12px var(--mono);letter-spacing:.06em;color:rgba(255,255,255,.55)}
 .deck-cap .title{font-family:var(--serif);font-size:clamp(26px,2.4vw,40px);line-height:1.05;margin:var(--s-sm) 0 var(--s-xs)}
 .deck-cap .meta{font:12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:rgba(255,255,255,.6)}
@@ -324,8 +323,8 @@ body.page-gfx{background:#050505}
 .page-gfx .serif em,.page-gfx h1 em{font-style:italic}
 .gfx-head{min-height:86svh;display:flex;flex-direction:column;justify-content:center;align-items:center}
 .page-gfx .page-head h1{font-size:clamp(84px,17vw,240px);line-height:.9;letter-spacing:-.02em}
-/* Ghost of the home page's X-ray eye (same recipe as .gfx .bg), barely visible, fades out on scroll (--ghost from JS) */
-.ghost-eye{position:absolute;inset:0;z-index:-1;pointer-events:none;isolation:isolate;will-change:opacity;opacity:calc(var(--ghost,1) * .12);filter:brightness(2.2) contrast(1.15);
+/* Ghost of the home page's X-ray eye (same recipe as .gfx .bg), barely visible, fades out on scroll (opacity from JS) */
+.ghost-eye{position:absolute;inset:0;z-index:-1;pointer-events:none;isolation:isolate;will-change:opacity;opacity:.12;filter:brightness(2.2) contrast(1.15);
   -webkit-mask-image:radial-gradient(ellipse 55% 60% at 50% 50%,#000 35%,transparent 78%);mask-image:radial-gradient(ellipse 55% 60% at 50% 50%,#000 35%,transparent 78%)}
 .ghost-eye::before,.ghost-eye::after{content:"";position:absolute;inset:0;
   background:image-set(url(../assets/home/eye.avif) type("image/avif"),url(../assets/home/eye.jpg) type("image/jpeg")) center/cover no-repeat;filter:grayscale(1)}
@@ -584,6 +583,8 @@ footer{padding:var(--s-xxl) var(--s-lg) calc(var(--s-xxl) + env(safe-area-inset-
 /* Reveal */
 .reveal{opacity:0;transform:translateY(40px);transition:opacity 1s var(--ease),transform 1s var(--ease)}
 .reveal.in{opacity:1;transform:none}
+/* Safari on a Mac stops transitions while the page scrolls: what the scroll itself starts must not use them (js: rise) */
+.rise,html.by-script .rail,html.by-script .rail a::after,.bars.still i{transition:none!important}
 
 @media (max-width:760px){
   .spread,.spread.flip{grid-template-columns:1fr;min-height:auto;padding:6vh 0;gap:var(--s-lg)}
@@ -652,6 +653,4 @@ footer{padding:var(--s-xxl) var(--s-lg) calc(var(--s-xxl) + env(safe-area-inset-
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .reveal{opacity:1;transform:none}
-  .frame img,.frame video{transform:none!important}
-  .sp-media .frame img,.sp-media .frame video{left:0;top:0;width:100%;height:100%}
 }

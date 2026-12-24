@@ -4,17 +4,19 @@ Own server and own browser profile: it does not touch your browser or the dev se
 
   python3 tools/qa/run.py                       every page, four widths, language, sound, stops
   python3 tools/qa/run.py it.html               one page (several: space between)
+  python3 tools/qa/run.py --behaviour           only what moves and sounds, no widths
   python3 tools/qa/run.py --site DIR            another copy of the site
 Exit code: 0 = pass, 1 = failures, 2 = the run itself broke."""
 import argparse, json, os, shutil, socket, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-LIMIT = 60  # seconds
+LIMIT = 90  # seconds; a run takes about 60
 
 args = argparse.ArgumentParser()
 args.add_argument("pages", nargs="*", default=["index.html", "graphics.html", "it.html"])
 args.add_argument("--site", default=os.path.join(ROOT, "drafts/v2"))
+args.add_argument("--behaviour", action="store_true", help="only language, sound, stops, tilt, scroll-fade, lab: no widths")
 a = args.parse_args()
 
 tmp = tempfile.mkdtemp()
@@ -26,7 +28,7 @@ procs = [subprocess.Popen([sys.executable, os.path.join(ROOT, "tools/serve.py"),
 try:
     time.sleep(0.6)
     t0 = time.time()
-    jobs = [(p, part) for p in a.pages for part in ("widths=320,375", "widths=768,1440", "part=behaviour")]
+    jobs = [(p, part) for p in a.pages for part in (("widths=320,375", "widths=768,1440") if not a.behaviour else ()) + ("part=behaviour",)]
     for n, (page, part) in enumerate(jobs):
         procs.append(subprocess.Popen([CHROME, "--headless=new", "--mute-audio", "--no-first-run", "--window-size=1480,1060",
             "--hide-scrollbars", # a plugged-in mouse turns on 15 px scrollbars on a Mac: every width would be 15 px less

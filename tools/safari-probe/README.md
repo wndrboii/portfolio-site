@@ -1,7 +1,9 @@
 # Defects that only the user's screen shows
 
-Tools for a Mac. Build into a temporary folder, never into the repository:
-`for t in recording layers edge scroll; do swiftc -swift-version 5 -O tools/safari-probe/$t.swift -o "$TMPDIR/$t"; done`
+Tools for a Mac. **First:** `python3 tools/safari-probe/check.py` (about 30 s): the real Safari engine rolls the wheel over Steam, Branding and the IT Lab and fails if a fade sticks. It builds what it needs. New places go into its `PLACES`.
+
+The rest, for a diagnosis. Build into a temporary folder, never into the repository:
+`for t in recording layers edge scroll fades; do swiftc -swift-version 5 -O tools/safari-probe/$t.swift -o "$TMPDIR/$t"; done`
 
 | Command | Answers |
 | --- | --- |
@@ -10,8 +12,9 @@ Tools for a Mac. Build into a temporary folder, never into the repository:
 | `layers URL N dump` | every WebKit layer with its size, then repaints and CPU while work N tilts (N counts `.frame.tilt` from 0) |
 | `edge URL N right` (or `top`) | whether work N flutters under a cursor at its edge. `active false` or `move 0` at inset 30 = the mouse did not arrive, the run proves nothing |
 | `scroll URL .deck-cloud` | the wheel through the whole page: late frames and where, CPU, memory, biggest layers; then whether that element freezes while the page scrolls (Safari stops CSS animations then) |
+| `fades URL "CSS to start at" "layer name, layer name"` | whether these layers fade evenly while the page scrolls: frames spent half-faded and not moving, jumps. "proves nothing" = no such layer |
 
-`layers`, `edge` and `scroll` open a window for some 15 s; run them one at a time. Giant layers: `layers URL N dump | grep -E '[|]([0-9]{6,}x|[0-9]+x[0-9]{6,})'` must print nothing.
+`layers`, `edge`, `scroll` and `fades` open a window for some 15 s; run them one at a time. Giant layers: `layers URL N dump | grep -E '[|]([0-9]{6,}x|[0-9]+x[0-9]{6,})'` must print nothing.
 
 ## Reading the movement
 | In the recording | Suspect |
@@ -20,6 +23,7 @@ Tools for a Mac. Build into a temporary folder, never into the repository:
 | the edge moves with the picture | the whole layer moves: look at its containers, not at its content |
 | only part of the picture moves | the border of another layer: compute whose edge is there |
 | smooth but uneven steps | dropped frames: repaints, CPU |
+| stands still while the page scrolls, leaps when it stops | a CSS transition or animation: Safari on a Mac stops them. Drive it by the scroll or by a script (js: `rise`, `initDeck`) |
 | direction flips while the cursor is near an edge | the element moves away from its own mouse zone |
 
 ## Worked example: the tremor of the 3D works

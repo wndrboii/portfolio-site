@@ -57,7 +57,7 @@ async function checkPage(page, w) {
   // One side clipped, the other open: Safari makes a layer millions of px large and everything inside shakes (docs/Safari tremor.md)
   d.querySelectorAll('body, body *').forEach((e) => { const s = W.getComputedStyle(e); if ((s.overflowX === 'clip') !== (s.overflowY === 'clip')) F('half-clip', `${name(e).slice(0, 40)} overflow ${s.overflowX} ${s.overflowY}`, e.className || e.tagName); });
   // Tilting works fit their frame, unclipped (docs/Safari tremor.md)
-  if (matchMedia('(hover:hover) and (pointer:fine)').matches) d.querySelectorAll('.frame.tilt').forEach((e) => { const m = e.querySelector('img,video'); if (getComputedStyle(e).overflowX !== 'visible' || (m && m.offsetWidth > e.offsetWidth + 1)) F('tilt-clipped', (m && (m.currentSrc || m.src).split('/').pop()) || 'frame'); });
+  d.querySelectorAll('.frame.tilt').forEach((e) => { const m = e.querySelector('img,video'); if (getComputedStyle(e).overflowX !== 'visible' || (m && m.offsetWidth > e.offsetWidth + 1)) F('tilt-clipped', (m && (m.currentSrc || m.src).split('/').pop()) || 'frame'); });
   d.querySelectorAll('.ed .frame > img, .deck-card .frame > img').forEach((e) => { const a = e.getBoundingClientRect().width, b = e.parentElement.getBoundingClientRect().width; if (a > b * 1.01) F('work-cropped', `${e.src.split('/').pop()} zoomed ${(a / b).toFixed(2)}`); });
 
   // Structure
@@ -75,6 +75,10 @@ async function checkPage(page, w) {
     if (a.target === '_blank' && !/noopener|noreferrer/.test(a.rel)) F('noopener', name(a));
   }
 
+  const still = d.createElement('style'); still.textContent = '*,*::before,*::after{transition:none!important}'; d.head.append(still); // everything in its final place and colour: a section still rising lay under the next one
+  d.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')); // a busy computer can scroll past one before it wakes up
+  await wait(50);
+
   // Controls: a name, a big enough zone, nothing lying on top
   const ctl = [...d.querySelectorAll('a[href]:not(.side),button,[role=button],input')].filter((e) => visible(W, e)); // .side: the home halves overlap on purpose
   // before the size filter: a link without text has no size at all
@@ -89,9 +93,6 @@ async function checkPage(page, w) {
     if (cy > 60 || e.closest('.nav')) { const hit = d.elementFromPoint(cx, cy); if (hit && !e.contains(hit) && !hit.contains(e)) F('covered', `${name(e)} under ${name(hit)}`); }
   }
   await go(W, 0);
-  const still = d.createElement('style'); still.textContent = '*,*::before,*::after{transition:none!important}'; d.head.append(still); // colours in their final state
-  d.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')); // a busy computer can scroll past one before it wakes up
-  await wait(50);
 
   // Text: contrast (only where the background is a plain colour), sizes in use, text cut by its box
   const sizes = {};
@@ -125,6 +126,23 @@ async function checkLanguage(page) {
   texts().forEach((x) => { if (a.has(x)) add(warn, 'untranslated', page, 1440, x.slice(0, 60)); });
   if (d.documentElement.scrollWidth > d.documentElement.clientWidth) add(fail, 'no-side-scroll', page, 1440, 'in PL');
   en.click(); if (keep) localStorage.setItem('lang', keep); else localStorage.removeItem('lang');
+}
+
+// Nav on every phone width, in both languages: one row, nothing touches, nothing sticks out
+async function checkNavRow(page) {
+  const keep = localStorage.getItem('lang'), W = await open(page, 320), d = W.document, f = document.querySelector('iframe'), nav = d.querySelector('.nav');
+  for (const n of [0, 1]) {
+    d.querySelectorAll('.lang button')[n].click(); const l = d.documentElement.lang.toUpperCase();
+    for (let w = 320; w <= 480; w += 5) {
+      f.width = w; await wait(20); const r = [...nav.querySelectorAll('a, button')].filter((e) => visible(W, e)).map((e) => [e, e.getBoundingClientRect()]).sort((a, b) => a[1].left - b[1].left), mid = nav.getBoundingClientRect().height / 2;
+      r.forEach(([e, q], i) => {
+        if (Math.abs(q.top + q.height / 2 - mid) > 4) add(fail, 'nav-row', page, w, `${l}: ${name(e)} is ${Math.round(q.top + q.height / 2 - mid)}px off the row`, l + e.textContent);
+        if (q.left < 0 || q.right > w) add(fail, 'nav-row', page, w, `${l}: ${name(e)} sticks out of the screen`, l + e.textContent + 'out');
+        if (i && q.left - r[i - 1][1].right < (e.closest('.lang') && r[i - 1][0].closest('.lang') ? -1 : 6)) add(fail, 'nav-row', page, w, `${l}: ${name(e)} touches ${name(r[i - 1][0])}`, l + e.textContent + 'gap');
+      });
+    }
+  }
+  if (keep) localStorage.setItem('lang', keep); else localStorage.removeItem('lang');
 }
 
 // Footer: both lists open below the fixed nav; at no phone width does one control take the press of another or a "·" hang; the counting choice leaves the address
@@ -256,6 +274,21 @@ async function checkCloud() {
   if (rest > 3) add(fail, 'cloud-drift', 'graphics.html', 1440, `the cloud stands still ${rest}% of the time: it stops and starts again`);
 }
 
+// Safari on a Mac stops CSS transitions and animations for as long as the page scrolls (Brief #79, #86). So on the way
+// through the page nothing on screen may fade or move by CSS: only by the scroll itself or by a script.
+async function checkScrollFade(page) {
+  const W = await open(`${page}?safari`, 1440), d = W.document, end = d.documentElement.scrollHeight; if (!W.matchMedia('(hover:hover) and (pointer:fine)').matches || W.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  await wait(400); const moves = /^(all|opacity|transform|translate|rotate|scale)$/;
+  for (let y = 0; y < end; y += 150) {
+    W.scrollTo({ top: y, behavior: 'instant' }); await new Promise((r) => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+    for (const a of d.getAnimations()) {
+      const e = a.effect && a.effect.target; if (!e || a.playState !== 'running') continue;
+      const what = a.transitionProperty || a.effect.getKeyframes().flatMap((k) => Object.keys(k)).find((k) => moves.test(k)) || ''; if (!moves.test(what)) continue;
+      const r = e.getBoundingClientRect(); if (r.bottom > 0 && r.top < W.innerHeight) add(fail, 'scroll-fade', page, 1440, `${name(e).slice(0, 60)}: ${what} by CSS, Safari freezes it while the page scrolls`, String(e.className).split(' ')[0] + what);
+    }
+  }
+}
+
 // A cursor at the edge of a work: the tilt must not flutter, and nothing but opacity and transform may change (Safari repaints the picture otherwise)
 async function checkTilt() {
   const W = await open('graphics.html', 1440), d = W.document; if (!W.matchMedia('(hover:hover) and (pointer:fine)').matches) return;
@@ -321,11 +354,12 @@ window.qa = (async () => {
   const music = localStorage.getItem('music'); localStorage.removeItem('music'); // a remembered "on" would add 1.3 MB to every home page
   const t0 = performance.now();
   if (q.get('part') !== 'behaviour') for (const p of PAGES) for (const w of WIDTHS) { document.getElementById('head').textContent = `Running… ${p} ${w}`; try { await checkPage(p, w); } catch (e) { add(fail, 'runner', p, w, e.message); } }
-  if (WIDTHS.includes(320) && q.get('part') !== 'behaviour') for (const p of PAGES) await checkFooter(p);
+  if (WIDTHS.includes(320) && q.get('part') !== 'behaviour') for (const p of PAGES) { await checkFooter(p); await checkNavRow(p); }
   if (WIDTHS.includes(320) && q.get('part') !== 'behaviour' && PAGES.includes('graphics.html')) { await checkCloud(); await checkTurn(); }
   if (q.get('part') === 'behaviour' || !q.has('widths')) {
     for (const p of PAGES) await checkLanguage(p);
     if (PAGES.includes('index.html')) await checkSound();
+    for (const p of PAGES) if (p !== 'index.html') await checkScrollFade(p);
     if (PAGES.includes('graphics.html')) { await checkStops(); await checkTilt(); }
     if (PAGES.includes('it.html')) await checkLab();
   }

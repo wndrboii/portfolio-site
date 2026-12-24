@@ -54,7 +54,7 @@ function deck(s) {
     <div class="deck-stack"><div class="deck-pile">
       ${s.cloud ? media({ src: s.cloud, size: [1256, 922] }).replace('<img ', '<img class="deck-cloud" aria-hidden="true" ') : ''}
       ${s.items.map((w, i) => `<figure class="deck-card" style="z-index:${n - i}">
-      <div class="frame">${media(w).replace('loading="lazy"', i < 3 ? 'loading="eager"' : 'loading="lazy"')}</div>
+      <div class="frame${canHover ? '' : ' tilt'}">${media(w).replace('loading="lazy"', i < 3 ? 'loading="eager"' : 'loading="lazy"')}</div>
       <figcaption class="cap"><div class="row"><span class="title">${esc(t(w.title))}</span><span class="meta">${esc(t(w.meta))}</span></div>
         <div class="text">${esc(t(w.text))}</div></figcaption></figure>`).join('')}</div></div>
   </div></div>`;
@@ -72,7 +72,8 @@ function renderGraphics(root) {
     }
     return `<section id="${s.id}" class="sec-${s.layout}">${head}${body}</section>`;
   }).join('');
-  steppers.length = 0; // language switch: the old DOM is gone
+  steppers.length = 0; forget(); // language switch: the old DOM is gone
+  works3d = [...root.querySelectorAll('.spread')];
   initDeck(root.querySelector('.deck'));
   initSpreads(root.querySelector('.spreads'));
   steppers.sort((a, b) => a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1).forEach((s) => s.measure()); // from the top of the page: a stage sets its height, which moves all below it
@@ -89,12 +90,24 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (x) => x * x * (3 - 2 * x);
 const dwell = (p) => { const i = Math.floor(p), f = p - i; return i + smooth(clamp((f - HOLD / 2) / (1 - HOLD), 0, 1)); };
 const steppers = [];
+// Places of blocks on the page, read once and kept until the page changes its size: reading them on every frame of the
+// scroll, between writes of styles, made the browser lay the page out again each time. Y: the scroll, read once a frame.
+let Y = scrollY;
+const places = new Map();
+const forget = () => { places.clear(); Y = scrollY; };
+function box(el) { // like getBoundingClientRect, but without transforms
+  let p = places.get(el);
+  if (!p) { let top = 0; for (let e = el; e; e = e.offsetParent) top += e.offsetTop; places.set(el, p = { top, height: el.offsetHeight }); }
+  return { top: p.top - Y, height: p.height, bottom: p.top - Y + p.height };
+}
+new ResizeObserver(forget).observe(document.body);
 // el: tall section; stage: its sticky child; step: screens of scroll per work; paint(pos, visible); toggle(on)
 function stepper({ el, stage, n, step, paint, toggle, onScroll }) {
   const s = { el, on: false, pos: 0, target: 0, at: -1 }; // at: the work being looked at, -1 = none in this section
   let vh = 0, raf = 0, last = 0, idle = 0;
   const raw = (r) => clamp(-r.top / (step * vh), 0, n - 1);
   const frame = (now) => {
+    Y = scrollY; // may run before tick() in the same frame: an old scroll here made the light take the next step for a leap
     const k = 1 - Math.pow(1 - 0.15, Math.min(64, now - (last || now - 16.7)) / 16.7); last = now;
     s.pos += (s.target - s.pos) * k;
     if (Math.abs(s.target - s.pos) < 0.0015) s.pos = s.target;
@@ -111,17 +124,17 @@ function stepper({ el, stage, n, step, paint, toggle, onScroll }) {
   };
   s.scroll = () => {
     if (!s.on) { clearTimeout(idle); idle = setTimeout(note, SETTLE_MS); return; }
-    const r = el.getBoundingClientRect(), visible = r.top < vh && r.bottom > 0;
+    const r = box(el), visible = r.top < vh && r.bottom > 0;
     if (onScroll) onScroll(r);
     clearTimeout(idle);
-    s.at = r.top <= 1 && r.bottom >= vh - 1 ? Math.round(raw(r)) : -1; // the work on the pinned stage
+    s.at = r.top <= 2 && r.bottom >= vh - 2 ? Math.round(raw(r)) : -1; // the work on the pinned stage
     if (!visible) { // passed in one jump (End key, menu): park at the nearer end at once
       if (raf) { cancelAnimationFrame(raf); raf = last = 0; }
       s.pos = s.target = Math.round(raw(r)); paint(s.pos, false); return;
     }
     s.target = dwell(raw(r)); kick();
     if (s.pos === s.target) paint(s.pos, true); // standing on a work: keeps videos and light in step
-    idle = setTimeout(() => { s.target = Math.round(raw(el.getBoundingClientRect())); kick(); }, SETTLE_MS);
+    idle = setTimeout(() => { s.target = Math.round(raw(box(el))); kick(); }, SETTLE_MS);
   };
   s.measure = () => {
     const at = s.at; // a turned tablet or a resized window stays on the same work
@@ -136,25 +149,26 @@ function stepper({ el, stage, n, step, paint, toggle, onScroll }) {
     vh = stage.offsetHeight || innerHeight; // 100svh: stable, unlike innerHeight, which jumps as mobile toolbars collapse
     el.style.height = ((n - 1) * step + 1) * vh + 'px';
     if (at >= 0 && s.size !== `${innerWidth} ${vh}`) scrollTo({ top: el.getBoundingClientRect().top + scrollY + at * step * vh, behavior: 'instant' });
-    s.size = `${innerWidth} ${vh}`;
-    s.vh = vh; s.pos = s.target = Math.round(raw(el.getBoundingClientRect()));
+    s.size = `${innerWidth} ${vh}`; forget(); // the height above has just changed
+    s.vh = vh; s.pos = s.target = Math.round(raw(box(el)));
     paint(s.pos, true); s.scroll();
   };
   s.go = (i) => scrollTo({ top: el.getBoundingClientRect().top + scrollY + i * step * vh, behavior: 'smooth' });
   steppers.push(s);
   return s;
 }
-addEventListener('resize', () => steppers.forEach((s) => s.measure()));
+addEventListener('resize', () => { forget(); steppers.forEach((s) => s.measure()); });
 
 // Games: card i waits in the pile below 0, flies off between 0 and 1, is gone past 1.
 function initDeck(el) {
   if (!el) return;
   const cards = [...el.querySelectorAll('.deck-card')], caps = [...el.querySelectorAll('.deck-cap')], cloud = el.querySelector('.deck-cloud');
+  const same = (e, tf, o) => e.style.opacity === o && e.style.transform === tf;
   let active = 0;
   stepper({ el, stage: el.querySelector('.deck-sticky'), n: cards.length, step: 0.8,
     toggle(on) {
       el.classList.toggle('pinned', on);
-      if (!on) { cards.forEach((c) => { c.style.transform = c.style.opacity = c.style.visibility = ''; }); if (cloud) cloud.style.opacity = ''; }
+      if (!on) { [...cards, ...caps].forEach((c) => { c.style.transform = c.style.opacity = c.style.visibility = ''; }); if (cloud) cloud.style.opacity = ''; }
     },
     paint(pos) {
       cards.forEach((c, i) => {
@@ -163,7 +177,13 @@ function initDeck(el) {
         if (l <= 0) { const d = Math.min(-l, 3); tf = `translate3d(0,${(-d * 22).toFixed(1)}px,0) scale(${(1 - d * 0.05).toFixed(4)})`; op = d > 2.5 ? (3 - d) * 2 : 1; }
         else { const e = l * l; tf = `translate3d(${(e * 6).toFixed(2)}vw,${(-e * 115).toFixed(2)}svh,0) rotate(${(-l * 9).toFixed(2)}deg)`; op = Math.max(0, 1 - Math.max(0, l - 0.7) / 0.3); }
         const o = op.toFixed(3);
-        if (c.style.opacity !== o || c.style.transform !== tf) { c.style.transform = tf; c.style.opacity = o; c.style.visibility = op ? '' : 'hidden'; }
+        if (!same(c, tf, o)) { c.style.transform = tf; c.style.opacity = o; c.style.visibility = op ? '' : 'hidden'; }
+      });
+      // The words follow the cards: gone by the middle of the way, then the next come. No CSS transition: Safari on a Mac
+      // stops those while the page scrolls, and the captions stuck half-faded (Brief #86)
+      caps.forEach((c, i) => {
+        const d = i - pos, op = clamp(1 - Math.abs(d) * 2.1, 0, 1), o = op.toFixed(3), tf = `translate3d(0,${(clamp(d, -0.5, 0.5) * 28).toFixed(1)}px,0)`;
+        if (!same(c, tf, o)) { c.style.transform = tf; c.style.opacity = o; c.style.visibility = op ? '' : 'hidden'; }
       });
       const a = Math.round(pos);
       if (a !== active) { caps[active].classList.remove('on'); caps[a].classList.add('on'); active = a; }
@@ -187,7 +207,7 @@ function initSpreads(el) {
     toggle(on) {
       el.classList.toggle('compact', on);
       sps.forEach((p) => {
-        p.e = -1; p.playing = false; p.pic.style.transform = '';
+        p.e = -1; p.playing = false;
         const video = p.pic.tagName === 'VIDEO';
         if (on) { if (video) { vio.unobserve(p.pic); p.pic.pause(); } return; }
         if (video) vio.observe(p.pic);
@@ -239,9 +259,9 @@ const vio = new IntersectionObserver((es) => es.forEach((e) => {
 // It is tied to the scroll, not to a timer: the next colour rises exactly as the next work opens, at any speed and in
 // both directions. Two lamps are enough: even works light one, odd works the other, and only two neighbours ever meet.
 // A fast pass would flash all the colours in turn like a strobe: the light dims with speed and rises where you stop.
-let lamps = null, calm = 1, glowAt = 0, glowTime = 0, glowRaf = 0;
+let works3d = [], lamps = null, calm = 1, glowAt = 0, glowTime = 0, glowRaf = 0;
 function glowPage() {
-  const sps = document.querySelectorAll('.spread'); if (!sps.length) return;
+  const sps = works3d; if (!sps.length) return;
   if (!lamps) {
     const layer = document.createElement('div'); layer.className = 'glow'; layer.setAttribute('aria-hidden', 'true');
     layer.innerHTML = '<i></i><i></i>'; document.body.prepend(layer);
@@ -250,19 +270,19 @@ function glowPage() {
   const strip = steppers.find((s) => s.on && s.el.classList.contains('spreads')), h = innerHeight;
   let level; // of every work: 0 dark … 1 full light
   if (strip) {
-    const r = strip.el.getBoundingClientRect(), inside = smooth(clamp(Math.min((h - r.top) / h, r.bottom / h), 0, 1)); // comes and goes with the section
-    level = [...sps].map((_, k) => inside * smooth(clamp(1 - Math.abs(k - strip.pos), 0, 1)));
-  } else level = [...sps].map((a) => { const r = a.getBoundingClientRect(); return smooth(clamp(1 - Math.abs(r.top + r.height / 2 - h / 2) / r.height, 0, 1)); });
+    const r = box(strip.el), inside = smooth(clamp(Math.min((h - r.top) / h, r.bottom / h), 0, 1)); // comes and goes with the section
+    level = sps.map((_, k) => inside * smooth(clamp(1 - Math.abs(k - strip.pos), 0, 1)));
+  } else level = sps.map((a) => { const r = box(a); return smooth(clamp(1 - Math.abs(r.top + r.height / 2 - h / 2) / r.height, 0, 1)); });
   // Speed: by the scroll itself, once a frame (glowPage runs several times in one; strip.pos leaps between the stops)
   const now = performance.now();
   if (now - glowTime >= 5) { // a 120 Hz frame is 8 ms
-    const dt = clamp(now - glowTime, 8, 1000), at = scrollY / (strip ? (strip.el.offsetHeight - h) / (sps.length - 1) : sps[0].offsetHeight);
+    const dt = clamp(now - glowTime, 8, 1000), at = Y / (strip ? (box(strip.el).height - h) / (sps.length - 1) : box(sps[0]).height);
     const speed = Math.abs(at - glowAt) / dt * 1000; // works per second; up to 3 is ordinary scrolling
     const want = 1 - 0.85 * smooth(clamp((speed - 3) / 4, 0, 1));
     calm += (want - calm) * (1 - Math.pow(want < calm ? 0.75 : 0.93, dt / 16.7)); if (calm > 0.995) calm = 1;
     glowAt = at; glowTime = now;
   }
-  if (calm < 1 && !glowRaf) glowRaf = requestAnimationFrame(() => { glowRaf = 0; glowPage(); });
+  if (calm < 1 && !glowRaf) glowRaf = requestAnimationFrame(() => { glowRaf = 0; Y = scrollY; glowPage(); });
   lamps.forEach((l, side) => {
     let best = side; for (let k = side; k < level.length; k += 2) if (level[k] > level[best]) best = k;
     const c = sps[best].dataset.accent, o = c ? Math.round(level[best] * calm * 500) / 500 : 0;
@@ -293,12 +313,11 @@ function highlight(code, lang) {
   }).join('');
 }
 const LIGHT = '<i></i>'; // the painted spot inside .glare / .rim, moved by CSS
-/* ---------- Glass tilt: smooth (frame-rate independent lerp), follows the cursor ---------- */
-// el: element that receives the CSS vars; zone: element whose pointer events drive it. The zone must stand still: when a
-// work listened to the mouse itself, its edge turned away from under the cursor, it went back, met the cursor again, and
-// so on up to 50 times a second: the tremor.
+/* ---------- Glass tilt: smooth (frame-rate independent lerp), follows the cursor or the finger ---------- */
+// el: element that receives the CSS vars. Returns aim(x, y, r): turn toward this point of the box r; rest(): lie flat.
 // A work gets its light on the first move and gives it back at rest: dozens of idle layers would eat GPU memory.
-function glassTilt(el, zone, { max = 7, lift = 0, skip = () => false } = {}) {
+const EDGE = (v) => clamp(v * 2 - 1, -1, 1);
+function glassTilt(el, { max = 8, lift = 18, asleep = () => {} } = {}) {
   const work = el.classList.contains('tilt');
   let lights = [...el.querySelectorAll('.glare, .rim')]; lights.forEach((l) => { l.innerHTML = LIGHT; });
   const cur = { rx: 0, ry: 0, z: 0, go: 0, mx: 50, my: 50 }, tgt = { ...cur };
@@ -315,23 +334,75 @@ function glassTilt(el, zone, { max = 7, lift = 0, skip = () => false } = {}) {
     el.style.setProperty('--mx', cur.mx.toFixed(1) + '%');
     el.style.setProperty('--my', cur.my.toFixed(1) + '%');
     raf = moving ? requestAnimationFrame(step) : 0; if (!moving) last = 0;
-    if (work && !moving && !tgt.go) { lights.forEach((l) => l.remove()); lights = []; }
+    if (work && !moving && !tgt.go) { lights.forEach((l) => l.remove()); lights = []; asleep(); }
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
-  const rest = () => { Object.assign(tgt, { rx: 0, ry: 0, z: 0, go: 0 }); kick(); }; // rim fades where it was
+  return {
+    get awake() { return tgt.go > 0; },
+    aim(x, y, r) {
+      if (work && !lights.length) lights = ['shade', 'glare', 'rim'].map((c) => { const l = document.createElement('i'); l.className = c; if (c !== 'shade') l.innerHTML = LIGHT; el.append(l); return l; });
+      const nx = EDGE((x - r.left) / r.width), ny = EDGE((y - r.top) / r.height);
+      // The plate turns toward the point
+      tgt.ry = nx * max; tgt.rx = -ny * max; tgt.z = lift; tgt.go = 1;
+      tgt.mx = (nx + 1) * 50; tgt.my = (ny + 1) * 50; kick();
+    },
+    rest() { Object.assign(tgt, { rx: 0, ry: 0, z: 0, go: 0 }); kick(); }, // rim fades where it was
+  };
+}
+// Mouse. zone: element whose pointer events drive the tilt. The zone must stand still: when a work listened to the mouse
+// itself, its edge turned away from under the cursor, it went back, met the cursor again, and so on up to 50 times a
+// second: the tremor.
+function mouseTilt(el, zone, opts = {}) {
+  const work = el.classList.contains('tilt'), g = glassTilt(el, opts), skip = opts.skip || (() => false);
+  if (work) el.classList.add('live');
   zone.addEventListener('pointermove', (e) => {
-    if (skip()) return;
+    if (e.pointerType === 'touch' || skip()) return;
     const r = (work ? zone : el).getBoundingClientRect();
     // A lifted work is a little larger than its place: over that margin the cursor has already left
-    if (work && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) { if (tgt.go) rest(); return; }
-    if (work && !lights.length) lights = ['shade', 'glare', 'rim'].map((c) => { const l = document.createElement('i'); l.className = c; if (c !== 'shade') l.innerHTML = LIGHT; el.append(l); return l; });
-    const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
-    const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
-    // The plate turns toward the cursor
-    tgt.ry = nx * max; tgt.rx = -ny * max; tgt.z = lift; tgt.go = 1;
-    tgt.mx = (nx + 1) * 50; tgt.my = (ny + 1) * 50; kick();
+    if (work && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) { if (g.awake) g.rest(); return; }
+    g.aim(e.clientX, e.clientY, r);
   });
-  zone.addEventListener('pointerleave', rest);
+  zone.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') g.rest(); });
+}
+// Finger (Brief #88). Up or down = the browser scrolls (CSS touch-action: pan-y) and sends pointercancel: the work stays
+// still, also after a short rest of the finger. Held for half a second, or moved sideways = the work follows the finger, in every direction, until it is lifted (holdTouch). A tap = a nod.
+// One set of listeners for all works, and a work gets its layer (.live) only while it is touched.
+const HOLD_MS = 110, OWN_MS = 500, SIDE_PX = 12, NOD_MS = 170;
+let holdTouch = null; // set on the first render; every new work is passed to it
+function touchTilt(root) {
+  const tilts = new WeakMap();
+  let t = null; // the touch being followed: { id, x, y, x0, y0, r, g, on, timer, since }. own: the page may no longer scroll under it
+  const own = () => t && t.on && (t.side || performance.now() - t.since > OWN_MS);
+  const follow = () => {
+    clearTimeout(t.timer); t.on = true; t.el.classList.add('live');
+    if (!tilts.has(t.el)) { const el = t.el; tilts.set(el, glassTilt(el, { asleep: () => { if (!t || t.el !== el) el.classList.remove('live'); } })); }
+    t.g = tilts.get(t.el); t.g.aim(t.x, t.y, t.r);
+  };
+  root.addEventListener('pointerdown', (e) => {
+    const el = e.pointerType === 'touch' && e.isPrimary && e.target.closest('.frame.tilt');
+    if (!el || el.closest('.compact .sp-fold:not(.open)')) return; // a folded neighbour: the tap opens it
+    const flying = performance.now() - scrolledAt < 120; // this finger only stops the page
+    t = { el, id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, since: performance.now(), side: false, r: el.getBoundingClientRect(), on: false, flying };
+    if (!flying) t.timer = setTimeout(follow, HOLD_MS);
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!t || e.pointerId !== t.id) return;
+    t.x = e.clientX; t.y = e.clientY;
+    const dx = Math.abs(t.x - t.x0); if (dx > SIDE_PX && dx > Math.abs(t.y - t.y0) * 1.5) t.side = true; // a thumb scrolls in an arc: that is not sideways
+    if (t.on) t.g.aim(t.x, t.y, t.r); else if (t.side) follow();
+  });
+  const end = (e) => {
+    if (!t || e.pointerId !== t.id) return;
+    clearTimeout(t.timer);
+    if (e.type === 'pointerup' && !t.on && !t.flying) { follow(); const { g } = t; setTimeout(() => { if (!t || t.g !== g) g.rest(); }, NOD_MS); }
+    else if (t.on) t.g.rest();
+    t = null;
+  };
+  root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
+  root.addEventListener('contextmenu', (e) => { if (t) e.preventDefault(); }); // Android: a held picture opens its menu
+  // An iPhone starts to scroll as soon as the finger turns up or down, even in the middle of a turn: a work that already
+  // follows the finger keeps it. On the works only: anywhere else the scroll does not wait for this answer.
+  return (el) => el.addEventListener('touchmove', (e) => { if (own() && e.cancelable) e.preventDefault(); }, { passive: false });
 }
 
 /* ---------- Home on a phone: no hover, so the glass slowly "breathes" (Brief #62) ----------
@@ -377,10 +448,28 @@ const moveLines = (now) => {
   lines.forEach((l) => l.move(now));
   linesRaf = lines.size ? requestAnimationFrame(moveLines) : 0;
 };
+const addLine = (l) => { lines.add(l); if (!linesRaf) linesRaf = requestAnimationFrame(moveLines); };
+// What comes into view rises and fades in: CSS (.reveal), and in Safari on a Mac the same by script, for the same reason
+const RISE_MS = 1000;
+function rise(el) {
+  if (!byScript || el.closest('.compact')) { el.classList.add('in'); return; } // compact: the 3D stage shows its works itself
+  let t0 = 0; el.classList.add('rise', 'in'); el.style.opacity = 0;
+  addLine({ move(now) {
+    t0 = t0 || now; const p = Math.min(1, (now - t0) / RISE_MS), e = 1 - Math.pow(1 - p, 4); // close to --ease
+    if (p < 1) { el.style.opacity = e.toFixed(3); el.style.transform = `translate3d(0,${((1 - e) * 40).toFixed(1)}px,0)`; return; }
+    el.style.opacity = el.style.transform = ''; lines.delete(this); requestAnimationFrame(() => el.classList.remove('rise'));
+  } });
+}
 const lio = new IntersectionObserver((es) => {
-  es.forEach((e) => { const l = e.target.line; if (e.isIntersecting) lines.add(l); else lines.delete(l); });
-  if (lines.size && !linesRaf) linesRaf = requestAnimationFrame(moveLines);
+  es.forEach((e) => { const l = e.target.line; if (e.isIntersecting) addLine(l); else lines.delete(l); });
 }, { rootMargin: '100px 0px' });
+if (byScript) { // the sorting demo on IT plays by itself: while the page scrolls its bars step instead of gliding
+  let bars = null, idle = 0;
+  addEventListener('scroll', () => {
+    bars = document.querySelector('.bars'); if (!bars) return;
+    bars.classList.add('still'); clearTimeout(idle); idle = setTimeout(() => bars.classList.remove('still'), 150);
+  }, { passive: true });
+}
 function runMarquees() {
   if (!byScript) return;
   lio.disconnect(); lines.clear(); // language switch rebuilds the lines
@@ -523,7 +612,7 @@ function initDrum(el) {
   drumTarget(); drum.pos = drum.target; drumPaint(true);
 }
 function drumTarget() {
-  const r = drum.el.getBoundingClientRect(), h = innerHeight;
+  const r = box(drum.el), h = innerHeight;
   const c = r.top + r.height / 2;
   const p = Math.max(0, Math.min(1, (h * 0.85 - c) / (h * 0.5)));
   drum.target = p * (drum.items.length - 1);
@@ -579,10 +668,14 @@ function renderJumps(list) { // list: [id, name] of every section
 
 /* ---------- Render + scroll animations ---------- */
 const io = new IntersectionObserver((es) => es.forEach((e) => {
-  if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  if (e.isIntersecting) { rise(e.target); io.unobserve(e.target); }
 }), { threshold: 0.12 });
-let frames = [];
-const findFrames = () => { frames = [...document.querySelectorAll('.frame > img, .frame > video')].filter((m) => !m.closest('.deck-card, .ed, .spreads.compact') && !(canHover && m.closest('.tilt'))); };
+// Pictures: all loaded once the page itself is ready, 1.2 MB, ahead of the videos: on a phone the videos (3-4 MB each) took
+// the whole line and Branding came seconds late. Unpacked a screen and a half before they are seen. (In the pinned 3D stage initSpreads does this: its works are not laid out along the page.)
+const ready = (img) => { near.unobserve(img); img.loading = 'eager'; img.decode().catch(() => {}); };
+const near = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) ready(e.target); }), { rootMargin: '150% 0px' });
+const lazy = () => document.querySelectorAll('.frame > img[loading="lazy"]');
+if (!navigator.connection?.saveData) addEventListener('load', () => lazy().forEach((img) => { img.loading = 'eager'; }));
 
 /* ---------- Colophon in the footer: the site itself is part of the portfolio (Brief #65) ---------- */
 const SOURCE = 'https://github.com/wndrboii/portfolio-site';
@@ -663,39 +756,33 @@ function render(first) {
   document.querySelectorAll('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.toLowerCase() === LANG)));
   // Reveal on scroll; on language switch show everything at once (no re-animation)
   document.querySelectorAll('.reveal').forEach((el) => (first ? io.observe(el) : el.classList.add('in')));
-  // Same parallax for every work (3D and Branding alike); deck cards fly on their own
-  findFrames();
+  document.querySelectorAll('.frame > img').forEach((img) => near.observe(img));
+  if (g && !reduce) { holdTouch ||= touchTilt(g); g.querySelectorAll('.frame.tilt').forEach(holdTouch); }
   if (canHover && !reduce) {
-    document.querySelectorAll('.frame.tilt').forEach((f) => glassTilt(f, f.parentElement, { max: f.closest('.feature') ? 3 : 8, lift: 18 }));
+    document.querySelectorAll('.frame.tilt').forEach((f) => mouseTilt(f, f.parentElement));
     // On the narrow layout the halves form one plate, so they breathe together instead
-    if (first) document.querySelectorAll('.lens[data-tilt]').forEach((l) => glassTilt(l, l.closest('.side'), { max: 9, lift: 60, skip: () => narrow.matches }));
+    if (first) document.querySelectorAll('.lens[data-tilt]').forEach((l) => mouseTilt(l, l.closest('.side'), { max: 9, lift: 60, skip: () => narrow.matches }));
   }
   if (first && !reduce && document.querySelector('.glass')) glassBreathe([...document.querySelectorAll('.lens[data-tilt], .glass')]);
   tick();
 }
 
-// Gentle parallax inside frames; ghost eye fades out; drum follows the scroll
+// Ghost eye fades out; drum, pinned stages and light follow the scroll
 const ghost = document.querySelector('.ghost-eye');
 let lastGhost = '';
 function tick() {
+  Y = scrollY;
   glowPage(); // also with reduced motion: light only, nothing moves
   if (reduce) return;
   const h = innerHeight;
-  if (ghost) { const g = Math.max(0, 1 - scrollY / (h * 0.8)).toFixed(3); if (g !== lastGhost) { lastGhost = g; ghost.style.setProperty('--ghost', g); } }
+  if (ghost) { const g = Math.max(0, 1 - Y / (h * 0.8)).toFixed(3); if (g !== lastGhost) { lastGhost = g; ghost.style.opacity = g * 0.12; } }
   drumScroll();
   steppers.forEach((s) => s.scroll());
-  const fr = frames.map((m) => m.parentElement.getBoundingClientRect());
-  frames.forEach((m, i) => {
-    const r = fr[i];
-    if (r.bottom < 0 || r.top > h) return;
-    const p = (r.top + r.height / 2 - h / 2) / h;
-    m.style.transform = `translateY(${(p * -3.5).toFixed(2)}%)`;
-  });
 }
-let ticking = false, lastScroll = -1e4;
+let ticking = false, lastScroll = -1e4, scrolledAt = -1e4;
 ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((ev) => addEventListener(ev, () => { lastScroll = performance.now(); }, { passive: true }));
-if (!reduce) addEventListener('resize', () => { findFrames(); if (drum) { drumPaint(true); drumScroll(); } }); // repaint for the new radius, keep easing (mobile URL bar fires resize)
-addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; tick(); }); } }, { passive: true });
+if (!reduce) addEventListener('resize', () => { if (drum) { drumPaint(true); drumScroll(); } }); // repaint for the new radius, keep easing (mobile URL bar fires resize)
+addEventListener('scroll', () => { scrolledAt = performance.now(); if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; tick(); }); } }, { passive: true });
 
 // Sounds start on press (pointerdown), not on 'click', which fires only on release and felt late.
 // Keyboard activation (and el.click()) has no pointerdown: its click has detail === 0, so it plays there.

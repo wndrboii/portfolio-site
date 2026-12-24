@@ -1,5 +1,6 @@
 // First script on a page under test (added by tools/serve.py for ?__qa): records what happens before anyone looks.
 (() => {
+  if (new URLSearchParams(location.search).has('safari')) window.GestureEvent ??= class {}; // the page takes this Chrome for Safari on a Mac (js: byScript)
   const Q = window.__Q = { errors: [], shifts: [], audio: [], alive: 0, maxAlive: 0, t: 0 };
   addEventListener('error', (e) => Q.errors.push(e.target !== window && e.target.src ? `failed to load ${e.target.src}` : e.message), true);
   addEventListener('unhandledrejection', (e) => Q.errors.push(`unhandled: ${e.reason}`));
